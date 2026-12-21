@@ -1244,6 +1244,40 @@
   @property --ang { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
   @keyframes spinAng { to { --ang: 360deg; } }
 
+
+  /* ---------- Holographic AI agents (replace cartoon characters) ---------- */
+  .office-chair { display: none; }
+  .office-character { --eye: #22d3ee; width: 44px; height: 70px; left: 22px; bottom: 22px; filter: drop-shadow(0 0 10px color-mix(in srgb, var(--agent-color) 70%, transparent)); animation: agFloat 3.6s ease-in-out infinite; }
+  .office-character.alt { --eye: #c084fc; }
+  .ag-ring { position: absolute; left: 7px; top: -6px; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--eye); border-left-color: transparent; border-right-color: transparent; transform: rotateX(70deg); box-shadow: 0 0 10px var(--eye); animation: agRing 5s linear infinite; z-index: 4; }
+  .ag-head { position: absolute; left: 9px; top: 6px; width: 26px; height: 26px; border-radius: 50%; z-index: 3;
+    background: radial-gradient(circle at 35% 28%, #fff 0, color-mix(in srgb, var(--agent-color) 55%, #dfe8ff) 38%, var(--agent-color) 100%);
+    box-shadow: inset -4px -5px 8px rgba(5,8,24,.45), 0 0 14px color-mix(in srgb, var(--agent-color) 80%, transparent); }
+  .ag-visor { position: absolute; left: 3px; right: 3px; top: 9px; height: 8px; border-radius: 8px; background: #070b1c; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); overflow: hidden; }
+  .ag-visor::before, .ag-visor::after { content: ""; position: absolute; top: 2px; width: 5px; height: 4px; border-radius: 3px; background: var(--eye); box-shadow: 0 0 7px var(--eye); animation: agBlink 4.2s infinite; }
+  .ag-visor::before { left: 4px; } .ag-visor::after { right: 4px; }
+  .ag-body { position: absolute; left: 3px; top: 34px; width: 38px; height: 28px; border-radius: 17px 17px 5px 5px; z-index: 2;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--agent-color) 85%, #fff) 0, var(--agent-color) 45%, color-mix(in srgb, var(--agent-color) 35%, transparent) 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 -10px 14px rgba(5,8,24,.45);
+    -webkit-mask-image: linear-gradient(180deg, #000 55%, transparent); mask-image: linear-gradient(180deg, #000 55%, transparent); }
+  .ag-core { position: absolute; left: 50%; top: 9px; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px 2px var(--eye); animation: agCore 2.2s ease-in-out infinite; }
+  .ag-base { position: absolute; left: 0; bottom: 0; width: 44px; height: 10px; border-radius: 50%; background: radial-gradient(ellipse, color-mix(in srgb, var(--eye) 75%, transparent), transparent 70%); border: 1px solid color-mix(in srgb, var(--eye) 60%, transparent); box-shadow: 0 0 14px var(--eye); z-index: 1; animation: agBase 3s ease-in-out infinite; }
+  .ag-spark { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: var(--eye); box-shadow: 0 0 6px var(--eye); opacity: 0; z-index: 5; }
+  .ag-spark.s1 { left: 6px; top: 40px; } .ag-spark.s2 { left: 36px; top: 44px; }
+  .office-character.working .ag-ring { animation-duration: 1.1s; }
+  .office-character.working .ag-core { animation-duration: .6s; }
+  .office-character.working .ag-visor::before, .office-character.working .ag-visor::after { animation: agScan .7s ease-in-out infinite alternate; }
+  .office-character.working .ag-spark { animation: agSpark 1.3s ease-out infinite; }
+  .office-character.working .ag-spark.s2 { animation-delay: -.6s; }
+  .office-desk:nth-child(2n) .office-character { animation-delay: -1.3s; } .office-desk:nth-child(3n) .office-character { animation-delay: -2.2s; }
+  @keyframes agFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+  @keyframes agRing { to { transform: rotateX(70deg) rotateZ(360deg); } }
+  @keyframes agBlink { 0%,92%,100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
+  @keyframes agScan { from { transform: translateX(-2px); } to { transform: translateX(2px); } }
+  @keyframes agCore { 0%,100% { transform: scale(1); opacity: .9; } 50% { transform: scale(1.35); opacity: 1; } }
+  @keyframes agBase { 0%,100% { opacity: .7; transform: scaleX(1); } 50% { opacity: 1; transform: scaleX(1.08); } }
+  @keyframes agSpark { 0% { opacity: 0; transform: translateY(6px); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-22px); } }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
     #bg-canvas { display: none; }
@@ -1674,9 +1708,9 @@ function roomIdForAgent(agent) {
 
 function cartoonCharacter(status, variant = false) {
   return `<div class="office-character ${status === "busy" ? "working" : ""} ${variant ? "alt" : ""}">
-    <span class="character-hair"></span><span class="character-head"></span>
-    <span class="character-arm"></span><span class="character-arm right"></span>
-    <span class="character-body"></span><span class="character-legs"></span>
+    <span class="ag-ring"></span><span class="ag-head"><i class="ag-visor"></i></span>
+    <span class="ag-body"><i class="ag-core"></i></span>
+    <span class="ag-spark s1"></span><span class="ag-spark s2"></span><span class="ag-base"></span>
   </div>`;
 }
 
