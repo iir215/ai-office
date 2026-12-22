@@ -1443,6 +1443,13 @@
   #team-form .checkbox-row input { width: 16px; height: 16px; margin: 0; flex-shrink: 0; accent-color: var(--accent); }
   .checkbox-row { gap: 10px; }
 
+
+  /* ---------- Isometric office ---------- */
+  #office-scene.iso-on { display: block; padding: 0; position: relative; overflow: hidden; border-radius: 16px; min-height: 230px;
+    background: radial-gradient(900px 420px at 50% -10%, rgba(99,132,255,.18), transparent 70%), linear-gradient(180deg, #eef3ff, #e6edfb); }
+  #office-scene.iso-on > .office-room, #office-scene.iso-on::before, #office-scene.iso-on::after, #office-scene.iso-on .office-brand { display: none !important; }
+  #iso-office { display: block; touch-action: pan-y; }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
     #bg-canvas { display: none; }
@@ -2887,6 +2894,922 @@ init();
     document.querySelectorAll(".stat-value").forEach(function (n) {
       mo.observe(n, { childList: true, characterData: true, subtree: true });
     });
+  }
+})();
+</script>
+
+<script>
+/* =======================================================================
+   AION ISO OFFICE — изометрический офис с живыми сотрудниками.
+   Заменяет прежнюю «мультяшную» сцену; логика приложения не затрагивается:
+   переопределяются только renderOfficeScene / officeWalkToDirector / officeWalkBack.
+   ======================================================================= */
+(function () {
+  "use strict";
+  var scene = document.getElementById("office-scene");
+  if (!scene || typeof state === "undefined") return;
+
+  var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var TW = 64, TH = 32, ZPX = 34, GW = 16, GH = 12;
+  var cv = document.createElement("canvas");
+  cv.id = "iso-office";
+  cv.setAttribute("role", "img");
+  cv.setAttribute("aria-label", "Офис: сотрудники за работой");
+  scene.appendChild(cv);
+  var ctx = cv.getContext("2d");
+  var cam = { s: 1, ox: 0, oy: 0, w: 0, h: 0, dpr: 1 };
+  var staticLayer = null, staticKey = "";
+
+  /* ---------- helpers ---------- */
+  function P(x, y, z) {
+    return { x: cam.ox + (x - y) * TW / 2 * cam.s, y: cam.oy + (x + y) * TH / 2 * cam.s - (z || 0) * ZPX * cam.s };
+  }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function hexRgb(h) { h = h.replace("#", ""); if (h.length === 3) h = h.replace(/(.)/g, "$1$1"); var n = parseInt(h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+  function rgb(c) { return "rgb(" + (c[0] | 0) + "," + (c[1] | 0) + "," + (c[2] | 0) + ")"; }
+  function shade(h, f) { var c = hexRgb(h); return f >= 0 ? rgb(c.map(function (v) { return v + (255 - v) * f; })) : rgb(c.map(function (v) { return v * (1 + f); })); }
+  function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function poly(pts, fill, stroke) {
+    ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+    for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+  }
+  function box(x, y, w, d, h, z0, top, left, right, c) {
+    c = c || ctx;
+    var a = P(x, y, z0 + h), b = P(x + w, y, z0 + h), cc = P(x + w, y + d, z0 + h), e = P(x, y + d, z0 + h);
+    var b0 = P(x + w, y, z0), c0 = P(x + w, y + d, z0), e0 = P(x, y + d, z0);
+    var save = ctx; ctx = c;
+    poly([e, cc, c0, e0], left); poly([b, cc, c0, b0], right); poly([a, b, cc, e], top);
+    ctx = save;
+  }
+  function capsule(a, b, w, col) {
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.strokeStyle = col; ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  }
+  /* плоскость стены: ось u вдоль стены, z вверх. wall "y": y=0, x растёт; wall "x": x=0, y растёт */
+  function wallT(wall, u0, z0) {
+    var o = wall === "y" ? P(u0, 0, z0) : P(0, u0, z0);
+    var ux = wall === "y" ? [TW / 2 * cam.s, TH / 2 * cam.s] : [-TW / 2 * cam.s, TH / 2 * cam.s];
+    ctx.setTransform(ux[0] * cam.dpr, ux[1] * cam.dpr, 0, -ZPX * cam.s * cam.dpr, o.x * cam.dpr, o.y * cam.dpr);
+  }
+  function resetT() { ctx.setTransform(cam.dpr, 0, 0, cam.dpr, 0, 0); }
+
+  /* ---------- layout ---------- */
+  var blocked = [];
+  function blockRect(x, y, w, d) {
+    for (var i = Math.floor(x); i <= Math.floor(x + w - 0.001); i++)
+      for (var j = Math.floor(y); j <= Math.floor(y + d - 0.001); j++)
+        if (i >= 0 && j >= 0 && i < GW && j < GH) blocked[j * GW + i] = true;
+  }
+  var items = [];      /* depth-sorted static drawables (с учётом динамики) */
+  var seats = [];      /* {x,y,face,zone,person} face = угол взгляда (рад) */
+  var spots = {};      /* точки интереса */
+  var FACE = { px: 0, py: Math.PI / 2, nx: Math.PI, ny: -Math.PI / 2 };
+
+  function addCluster(x, y, zone, flip) {
+    var tw = 3.6, td = 1.4;
+    items.push({ kind: "table", x: x, y: y, w: tw, d: td, zone: zone });
+    blockRect(x, y, tw, td);
+    var sx = [x + 0.75, x + 2.85];
+    seats.push({ x: sx[0], y: y - 0.7, face: FACE.py, zone: zone }, { x: sx[0], y: y + td + 0.7, face: FACE.ny, zone: zone },
+               { x: sx[1], y: y - 0.7, face: FACE.py, zone: zone }, { x: sx[1], y: y + td + 0.7, face: FACE.ny, zone: zone });
+    /* мониторы: у южных мест (смотрят в -y) экран виден камере */
+    [0.75, 2.85].forEach(function (dx) {
+      items.push({ kind: "monitor", x: x + dx - 0.35, y: y + 0.78, face: "py", cluster: zone });
+      items.push({ kind: "monitor", x: x + dx - 0.35, y: y + 0.4, face: "ny", cluster: zone });
+    });
+  }
+  function buildLayout() {
+    blocked = new Array(GW * GH); items = []; seats = []; spots = {};
+    /* кабинет директора */
+    seats.push({ x: 7.9, y: 1.35, face: FACE.py, zone: "director" });
+    items.push({ kind: "dirdesk", x: 6.2, y: 2.2, w: 3.4, d: 1.0 });
+    blockRect(6.2, 2.2, 3.4, 1.0);
+    /* рабочие кластеры */
+    addCluster(2.2, 5.6, "ops");
+    addCluster(9.2, 5.6, "marketing");
+    addCluster(2.2, 9.6, "support");
+    addCluster(9.2, 9.6, "support");
+    /* зона отдыха и декор */
+    items.push({ kind: "sofa", x: 0.25, y: 2.2, w: 0.95, d: 2.3 }); blockRect(0.25, 2.2, 0.95, 2.3);
+    items.push({ kind: "coffeetable", x: 1.45, y: 2.9, w: 0.6, d: 0.9 });
+    items.push({ kind: "shelf", x: 10.4, y: 0.1, w: 2.6, d: 0.55 }); blockRect(10.4, 0.1, 2.6, 0.55);
+    items.push({ kind: "coffee", x: 13.4, y: 0.2, w: 0.8, d: 0.6 }); blockRect(13.4, 0.2, 0.8, 0.6);
+    items.push({ kind: "cooler", x: 14.5, y: 0.25, w: 0.55, d: 0.55 }); blockRect(14.5, 0.25, 0.55, 0.55);
+    [[0.7, 0.8], [14.9, 4.3], [0.75, 7.9], [7.3, 7.9], [15, 8.6], [5.3, 3.4]].forEach(function (p) {
+      items.push({ kind: "plant", x: p[0], y: p[1], r: p[0] > 7 && p[0] < 8 ? 1.2 : 1 }); blockRect(p[0] - 0.3, p[1] - 0.3, 0.6, 0.6);
+    });
+    items.push({ kind: "printer", x: 8.2, y: 0.15, w: 0.8, d: 0.55, z: 0 }); /* на стене за директором — не блокируем */
+    spots.coffee = { x: 13.6, y: 1.5, face: FACE.ny };
+    spots.cooler = { x: 14.8, y: 1.5, face: FACE.ny };
+    spots.window = { x: 3.6, y: 1.5, face: FACE.ny };
+    spots.window2 = { x: 1.6, y: 6.6, face: FACE.nx };
+    spots.sofa = { x: 2.3, y: 3.4, face: FACE.nx };
+    spots.visitor = { x: 7.9, y: 4.5, face: FACE.ny };
+    spots.plant = { x: 6.5, y: 7.9, face: FACE.px };
+    spots.shelf = { x: 11.7, y: 1.5, face: FACE.ny };
+    /* стулья — по местам */
+    seats.forEach(function (s) { items.push({ kind: "chair", seat: s }); });
+  }
+  buildLayout();
+
+  /* ---------- A* ---------- */
+  function walkable(i, j) { return i >= 0 && j >= 0 && i < GW && j < GH && !blocked[j * GW + i]; }
+  function findPath(x0, y0, x1, y1) {
+    var sx = clamp(Math.floor(x0), 0, GW - 1), sy = clamp(Math.floor(y0), 0, GH - 1);
+    var gx = clamp(Math.floor(x1), 0, GW - 1), gy = clamp(Math.floor(y1), 0, GH - 1);
+    if (!walkable(gx, gy)) {
+      var best = null, bd = 1e9;
+      for (var a = -2; a <= 2; a++) for (var b = -2; b <= 2; b++) if (walkable(gx + a, gy + b) && a * a + b * b < bd) { bd = a * a + b * b; best = [gx + a, gy + b]; }
+      if (!best) return [];
+      gx = best[0]; gy = best[1];
+    }
+    var open = [{ i: sx, j: sy, g: 0, f: 0, p: null }], seen = {};
+    seen[sy * GW + sx] = 0;
+    var dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+    while (open.length) {
+      var bi = 0;
+      for (var k = 1; k < open.length; k++) if (open[k].f < open[bi].f) bi = k;
+      var n = open.splice(bi, 1)[0];
+      if (n.i === gx && n.j === gy) {
+        var path = [];
+        while (n.p) { path.push({ x: n.i + 0.5, y: n.j + 0.5 }); n = n.p; }
+        return path.reverse();
+      }
+      for (var d = 0; d < 8; d++) {
+        var ni = n.i + dirs[d][0], nj = n.j + dirs[d][1];
+        if (!walkable(ni, nj)) continue;
+        if (dirs[d][0] && dirs[d][1] && (!walkable(n.i + dirs[d][0], n.j) || !walkable(n.i, n.j + dirs[d][1]))) continue;
+        var g = n.g + (dirs[d][0] && dirs[d][1] ? 1.414 : 1), key = nj * GW + ni;
+        if (seen[key] !== undefined && seen[key] <= g) continue;
+        seen[key] = g;
+        var h = Math.max(Math.abs(ni - gx), Math.abs(nj - gy));
+        open.push({ i: ni, j: nj, g: g, f: g + h, p: n });
+      }
+    }
+    return [];
+  }
+
+  /* ---------- people ---------- */
+  var SKIN = ["#f3cfae", "#e8b78f", "#cf9468", "#a8704a", "#7b4d31"];
+  var HAIR = ["#25190f", "#4a3020", "#7b4a27", "#c9a25c", "#17171b", "#8d8f98"];
+  var PANTS = ["#2a3347", "#3a3d4a", "#27384f", "#40342f", "#2d3a36"];
+  var people = {};   /* by agent id */
+  function makePerson(agent) {
+    var h = hash(agent.name + ":" + agent.id);
+    var isDir = agent.role_type === "director";
+    var color = colorForName(agent.name);
+    return {
+      id: agent.id, agent: agent, name: agent.name, isDir: isDir,
+      color: isDir ? "#1f2a44" : color,
+      skin: SKIN[h % 5], hair: HAIR[(h >>> 3) % 6], hairStyle: (h >>> 6) % 4, pants: PANTS[(h >>> 9) % 5],
+      beard: !isDir && ((h >>> 12) % 5 === 0), female: ((h >>> 6) % 4) === 1 || ((h >>> 6) % 4) === 2,
+      x: 8, y: 6, z: 0, heading: FACE.ny, sit: 0, phase: Math.random() * 6,
+      seat: null, queue: [], step: null, path: [], moving: false, speed: 1.55,
+      bubble: null, trip: 0, idleT: 3 + Math.random() * 8, working: false, hidden: false, t: 0, particles: []
+    };
+  }
+  function assignSeats() {
+    var taken = {};
+    Object.keys(people).forEach(function (id) { if (people[id].seat) taken[seats.indexOf(people[id].seat)] = 1; });
+    var list = state.agents.slice().sort(function (a, b) { return a.id - b.id; });
+    list.forEach(function (a) {
+      var p = people[a.id]; if (!p) return;
+      if (p.seat) return;
+      var zone = a.role_type === "director" ? "director" : roomIdForAgent(a);
+      var idx = -1;
+      for (var i = 0; i < seats.length; i++) if (!taken[i] && seats[i].zone === zone) { idx = i; break; }
+      if (idx < 0 && zone !== "director") for (var j = 0; j < seats.length; j++) if (!taken[j] && seats[j].zone !== "director") { idx = j; break; }
+      if (idx >= 0) { taken[idx] = 1; p.seat = seats[idx]; seats[idx].person = p; }
+    });
+  }
+  function syncAgents() {
+    var ids = {};
+    state.agents.forEach(function (a) {
+      ids[a.id] = 1;
+      var p = people[a.id];
+      if (!p) {
+        p = people[a.id] = makePerson(a);
+      }
+      p.agent = a; p.name = a.name;
+      var wasWorking = p.working;
+      p.working = a.status === "busy";
+      p.hidden = a.status === "offline";
+    });
+    Object.keys(people).forEach(function (id) {
+      if (!ids[id]) { if (people[id].seat) people[id].seat.person = null; delete people[id]; }
+    });
+    assignSeats();
+    Object.keys(people).forEach(function (id) {
+      var p = people[id];
+      if (!p.placed) {
+        p.placed = true;
+        if (p.seat) { p.x = p.seat.x; p.y = p.seat.y; p.heading = p.seat.face; p.sit = 1; p.state = "seated"; }
+        else { p.x = 7.5 + Math.random() * 2; p.y = 7.5; p.state = "stand"; }
+      }
+      /* занятый сотрудник сидит и работает — вернём за стол, если он бродит */
+      if (p.working && p.state !== "seated" && !p.onMission && p.queue.length === 0 && !p.step) goSit(p);
+    });
+    state.officeDeskEls = {};
+    Object.keys(people).forEach(function (id) { state.officeDeskEls[id] = cv; });
+    var empty = !state.agents.some(function (a) { return a.role_type === "worker"; });
+    cv.dataset.empty = empty ? "1" : "";
+  }
+
+  /* ---------- behaviours ---------- */
+  function goto(p, spot, face) { p.queue.push({ t: "goto", x: spot.x, y: spot.y, face: face !== undefined ? face : spot.face }); }
+  function wait(p, s, bubble, face) { p.queue.push({ t: "wait", s: s, bubble: bubble, face: face }); }
+  function goSit(p) {
+    if (!p.seat) return;
+    p.queue.push({ t: "goto", x: p.seat.x, y: p.seat.y, face: null, exact: true });
+    p.queue.push({ t: "sit" });
+  }
+  function startStep(p) {
+    var s = p.step;
+    if (s.t === "goto") {
+      if (p.sit > 0.05 && p.state === "seated") { s.pre = "stand"; }
+      p.path = findPath(p.x, p.y, s.x, s.y);
+      s.wp = 0;
+    } else if (s.t === "wait") { s.left = s.s; if (s.bubble) p.bubble = { text: s.bubble, ttl: s.s + 0.4 }; if (s.face !== undefined && s.face !== null) s.turn = s.face; }
+  }
+  function angDiff(a, b) { var d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; }
+  function updatePerson(p, dt) {
+    p.t += dt;
+    if (p.bubble) { p.bubble.ttl -= dt; if (p.bubble.ttl <= 0) p.bubble = null; }
+    /* частицы кода над работающим сотрудником */
+    if (p.working && p.state === "seated" && !reduce && Math.random() < dt * 5) {
+      p.particles.push({ x: (Math.random() - 0.5) * 0.3, t: 0, ch: ["0", "1", "{", "}", "<", "/>", ";", "="][(Math.random() * 8) | 0] });
+    }
+    p.particles = p.particles.filter(function (q) { q.t += dt; return q.t < 1.6; });
+
+    var wantSit = 0;
+    if (!p.step && p.queue.length) { p.step = p.queue.shift(); startStep(p); }
+    var s = p.step;
+    p.moving = false;
+    if (s) {
+      if (s.t === "goto") {
+        if (p.state === "seated" || p.sit > 0.02) {
+          /* встаём */
+          p.sit = Math.max(0, p.sit - dt * 3.2);
+          if (p.sit <= 0.02 && p.state === "seated") { p.sit = 0; p.state = "stand"; if (p.seat) { p.x = p.seat.x; p.y = p.seat.y; } }
+          if (p.sit > 0.02) return;
+        }
+        if (s.wp < p.path.length) {
+          var tgt = p.path[s.wp], dx = tgt.x - p.x, dy = tgt.y - p.y, dist = Math.hypot(dx, dy);
+          var step = p.speed * dt * (p.onMission ? 1.25 : 1);
+          if (dist <= step) { p.x = tgt.x; p.y = tgt.y; s.wp++; }
+          else { p.x += dx / dist * step; p.y += dy / dist * step; }
+          if (dist > 0.001) { var want = Math.atan2(dy, dx); p.heading += angDiff(p.heading, want) * Math.min(1, dt * 12); }
+          p.moving = true; p.phase += dt * 9.5 * (p.onMission ? 1.2 : 1);
+        } else {
+          /* последний шаг — точное место */
+          var ex = s.x - p.x, ey = s.y - p.y, ed = Math.hypot(ex, ey), es = p.speed * dt;
+          if (ed > 0.02) {
+            if (ed <= es) { p.x = s.x; p.y = s.y; } else { p.x += ex / ed * es; p.y += ey / ed * es; }
+            var w2 = Math.atan2(ey, ex); p.heading += angDiff(p.heading, w2) * Math.min(1, dt * 12);
+            p.moving = true; p.phase += dt * 8;
+          } else {
+            if (s.face !== null && s.face !== undefined) p.heading += angDiff(p.heading, s.face) * Math.min(1, dt * 10);
+            if (s.face === null || s.face === undefined || Math.abs(angDiff(p.heading, s.face)) < 0.12 || s.exact) p.step = null;
+          }
+        }
+      } else if (s.t === "wait") {
+        if (s.turn !== undefined) p.heading += angDiff(p.heading, s.turn) * Math.min(1, dt * 8);
+        s.left -= dt; if (s.left <= 0) p.step = null;
+      } else if (s.t === "sit") {
+        var face = p.seat ? p.seat.face : p.heading;
+        p.heading += angDiff(p.heading, face) * Math.min(1, dt * 9);
+        if (p.seat) { p.x = lerp(p.x, p.seat.x, Math.min(1, dt * 9)); p.y = lerp(p.y, p.seat.y, Math.min(1, dt * 9)); }
+        p.sit = Math.min(1, p.sit + dt * 3.2);
+        if (p.sit >= 1) { p.state = "seated"; p.step = null; p.onMission = false; }
+      } else if (s.t === "call") { s.fn(); p.step = null; }
+      return;
+    }
+    /* простой: сидит либо стоит */
+    if (p.state === "seated") {
+      p.sit = lerp(p.sit, 1, Math.min(1, dt * 6));
+      if (p.seat) p.heading += angDiff(p.heading, p.seat.face) * Math.min(1, dt * 6);
+      if (!p.working && !p.hidden) {
+        p.idleT -= dt;
+        if (p.idleT <= 0) idleTrip(p);
+      }
+    } else if (!p.queue.length) {
+      /* стоит без дела — вернуться за стол */
+      if (p.seat) goSit(p); else { p.idleT -= dt; if (p.idleT <= 0) { p.idleT = 5 + Math.random() * 6; var o = [spots.plant, spots.sofa, spots.window]; var sp = o[(Math.random() * 3) | 0]; goto(p, sp); wait(p, 3 + Math.random() * 3); } }
+    }
+  }
+  function idleTrip(p) {
+    p.idleT = 7 + Math.random() * 14;
+    var r = Math.random(), others = Object.keys(people).map(function (k) { return people[k]; }).filter(function (q) { return q !== p && q.seat && !q.hidden; });
+    if (p.isDir) {
+      var tour = [spots.window, spots.shelf, spots.coffee, spots.plant, spots.window2];
+      var t1 = tour[(Math.random() * tour.length) | 0];
+      goto(p, t1); wait(p, 2.4, "🧐"); goSit(p); return;
+    }
+    if (r < 0.28) { goto(p, spots.coffee); wait(p, 3.2, "☕"); goSit(p); }
+    else if (r < 0.46) { goto(p, spots.cooler); wait(p, 2.6, "💧"); goSit(p); }
+    else if (r < 0.64 && others.length) {
+      var q = others[(Math.random() * others.length) | 0];
+      var side = q.seat.face === FACE.py ? 1 : -1;
+      goto(p, { x: q.seat.x + 0.9, y: q.seat.y + side * 0.2 }, FACE.nx); wait(p, 3.2, "💬"); goSit(p);
+    }
+    else if (r < 0.8) { goto(p, spots.window); wait(p, 3.5, null, FACE.ny); goSit(p); }
+    else if (r < 0.9) { goto(p, spots.sofa); wait(p, 3, "😌", FACE.nx); goSit(p); }
+    else { p.bubble = { text: "💡", ttl: 2.2 }; }
+  }
+  /* вызываются прежним кодом приложения при смене статуса */
+  window.officeWalkToDirector = function (agent) {
+    var p = people[agent.id]; if (!p || p.hidden) return;
+    var dirP = null; Object.keys(people).forEach(function (k) { if (people[k].isDir) dirP = people[k]; });
+    p.queue.length = 0; p.step = null; p.onMission = true;
+    goto(p, spots.visitor);
+    wait(p, 2.4, "📋 Задача", FACE.ny);
+    p.queue.push({ t: "call", fn: function () { if (dirP) dirP.bubble = { text: "👍 Принято", ttl: 2.4 }; } });
+    goSit(p);
+  };
+  window.officeWalkBack = function (agent) {
+    var p = people[agent.id]; if (!p || p.hidden) return;
+    var ok = agent.status !== "error";
+    p.queue.length = 0; p.step = null; p.onMission = false;
+    p.queue.push({ t: "wait", s: 1.2, bubble: ok ? "✅ Готово" : "⚠️ Ошибка" });
+    if (ok) { goto(p, spots.coffee); wait(p, 2.6, "☕"); }
+    goSit(p);
+    p.idleT = 8 + Math.random() * 8;
+  };
+  window.renderOfficeScene = function () { syncAgents(); };
+
+  /* ---------- drawing: static layer (пол, стены, окна) ---------- */
+  function skyColors() {
+    var h = new Date().getHours() + new Date().getMinutes() / 60;
+    if (h >= 6 && h < 8) return ["#f7b98b", "#fde6c9"];
+    if (h >= 8 && h < 17) return ["#79b8f5", "#d8ecff"];
+    if (h >= 17 && h < 20) return ["#f08a5d", "#fbd6a8"];
+    return ["#0f1b3d", "#2b3a6b"];
+  }
+  function isNight() { var h = new Date().getHours(); return h >= 20 || h < 6; }
+  function floorTile(i, j, c) {
+    var pts = [P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)];
+    poly(pts, c);
+  }
+  function drawStatic() {
+    var c = staticLayer.getContext("2d"), save = ctx; ctx = c;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, staticLayer.width, staticLayer.height);
+    c.setTransform(cam.dpr, 0, 0, cam.dpr, 0, 0);
+    /* плита основания */
+    ctx.filter = "blur(10px)";
+    poly([P(-0.2, -0.2, -0.55), P(GW + 0.2, -0.2, -0.55), P(GW + 0.2, GH + 0.2, -0.55), P(-0.2, GH + 0.2, -0.55)], "rgba(40,70,160,.28)");
+    ctx.filter = "none";
+    poly([P(0, GH, 0), P(GW, GH, 0), P(GW, GH, -0.35), P(0, GH, -0.35)], "#b88a5c");
+    poly([P(GW, GH, 0), P(GW, 0, 0), P(GW, 0, -0.35), P(GW, GH, -0.35)], "#9c7048");
+    /* паркет */
+    for (var i = 0; i < GW; i++) for (var j = 0; j < GH; j++) {
+      var v = hash(i + "," + j) % 4;
+      floorTile(i, j, ["#e9cfa6", "#e3c69a", "#ecd3ad", "#e0c294"][v]);
+    }
+    /* доски */
+    ctx.strokeStyle = "rgba(120,80,40,.14)"; ctx.lineWidth = 1;
+    for (var k = 0; k <= GW * 3; k++) { var q = k / 3; var a1 = P(q, 0), b1 = P(q, GH); ctx.beginPath(); ctx.moveTo(a1.x, a1.y); ctx.lineTo(b1.x, b1.y); ctx.stroke(); }
+    ctx.strokeStyle = "rgba(120,80,40,.08)";
+    for (var m = 0; m <= GH; m++) { var a2 = P(0, m), b2 = P(GW, m); ctx.beginPath(); ctx.moveTo(a2.x, a2.y); ctx.lineTo(b2.x, b2.y); ctx.stroke(); }
+    /* ковры */
+    function carpet(x, y, w, d, col, edge) {
+      poly([P(x, y), P(x + w, y), P(x + w, y + d), P(x, y + d)], col, edge);
+      var ins = 0.12; poly([P(x + ins, y + ins), P(x + w - ins, y + ins), P(x + w - ins, y + d - ins), P(x + ins, y + d - ins)], null, "rgba(255,255,255,.18)");
+    }
+    [[1.5, 4.0, 5.1, 4.0], [8.5, 4.0, 5.1, 4.0], [1.5, 8.0, 5.1, 4.0], [8.5, 8.0, 5.1, 4.0]].forEach(function (r) { carpet(r[0], r[1], r[2], r[3], "#5d6a7e", "rgba(30,40,60,.5)"); });
+    carpet(5.4, 0.7, 5.0, 3.6, "#3d4f86", "rgba(20,30,70,.55)");
+    carpet(0.3, 1.8, 2.4, 3.0, "#a6b9d8", "rgba(60,80,130,.35)");
+    /* стены */
+    var WH = 3.0, sky = skyColors();
+    poly([P(0, 0, 0), P(GW, 0, 0), P(GW, 0, WH), P(0, 0, WH)], "#f4f6fb");
+    poly([P(0, 0, 0), P(0, GH, 0), P(0, GH, WH), P(0, 0, WH)], "#e3e9f6");
+    var g1 = ctx.createLinearGradient(0, P(0, 0, WH).y, 0, P(0, 0, 0).y);
+    g1.addColorStop(0, "rgba(255,255,255,0)"); g1.addColorStop(1, "rgba(120,140,190,.14)");
+    poly([P(0, 0, 0), P(GW, 0, 0), P(GW, 0, WH), P(0, 0, WH)], g1);
+    poly([P(0, 0, 0), P(GW, 0, 0), P(GW, 0, 0.14), P(0, 0, 0.14)], "#cdd6ea");
+    poly([P(0, 0, 0), P(0, GH, 0), P(0, GH, 0.14), P(0, 0, 0.14)], "#bcc7e0");
+    poly([P(0, 0, WH), P(GW, 0, WH), P(GW, 0, WH + 0.08), P(0, 0, WH + 0.08)], "#c5cfe6");
+    poly([P(0, 0, WH), P(0, GH, WH), P(0, GH, WH + 0.08), P(0, 0, WH + 0.08)], "#aab6d4");
+    /* окна */
+    function windowOn(wall, u0, u1, z0, z1) {
+      ctx.save(); wallT(wall, u0, z0);
+      var wv = u1 - u0, hv = z1 - z0;
+      var g = ctx.createLinearGradient(0, hv, 0, 0); g.addColorStop(0, sky[0]); g.addColorStop(1, sky[1]);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, wv, hv);
+      if (isNight()) { ctx.fillStyle = "rgba(255,255,255,.8)"; for (var s = 0; s < 14; s++) { var r = hash("s" + u0 + s); ctx.fillRect((r % 100) / 100 * wv, ((r >> 8) % 100) / 100 * hv, 0.02, 0.02 * 0.3); } }
+      /* силуэт города */
+      ctx.fillStyle = isNight() ? "rgba(10,18,40,.7)" : "rgba(90,120,170,.35)";
+      for (var b = 0; b < 6; b++) { var rr = hash("b" + u0 + b); var bw = wv / 7, bx = b * bw * 1.15, bh = hv * (0.25 + (rr % 40) / 100); ctx.fillRect(bx, 0, bw, bh); }
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 0.05; ctx.strokeRect(0, 0, wv, hv);
+      ctx.beginPath(); ctx.moveTo(wv / 2, 0); ctx.lineTo(wv / 2, hv); ctx.moveTo(0, hv / 2); ctx.lineTo(wv, hv / 2); ctx.lineWidth = 0.035; ctx.stroke();
+      ctx.restore(); resetT();
+      /* подоконник */
+      if (wall === "y") poly([P(u0 - 0.08, 0, z0), P(u1 + 0.08, 0, z0), P(u1 + 0.08, 0.22, z0), P(u0 - 0.08, 0.22, z0)], "#fff");
+      else poly([P(0, u0 - 0.08, z0), P(0, u1 + 0.08, z0), P(0.22, u1 + 0.08, z0), P(0.22, u0 - 0.08, z0)], "#f3f6fc");
+    }
+    windowOn("y", 1.2, 3.8, 0.85, 2.55); windowOn("y", 4.2, 5.4, 0.85, 2.55); windowOn("y", 13.3, 15.4, 0.85, 2.55);
+    windowOn("x", 0.9, 2.1, 0.9, 2.55); windowOn("x", 5.6, 8.1, 0.85, 2.55); windowOn("x", 9.1, 11.3, 0.85, 2.55);
+    /* лучи света на полу */
+    var beam = ctx.createLinearGradient(P(2, 0).x, P(2, 0).y, P(5, 5).x, P(5, 5).y);
+    beam.addColorStop(0, isNight() ? "rgba(120,140,255,.10)" : "rgba(255,244,200,.34)"); beam.addColorStop(1, "rgba(255,244,200,0)");
+    poly([P(1.2, 0), P(3.8, 0), P(6.8, 4.6), P(4.2, 4.6)], beam);
+    poly([P(13.3, 0), P(15.4, 0), P(14.2, 3.4), P(11.8, 3.4)], beam);
+    /* логотип на стене */
+    ctx.save(); wallT("y", 6.2, 1.15);
+    var lw = 3.8, lh = 1.1;
+    var lg = ctx.createLinearGradient(0, 0, lw, 0); lg.addColorStop(0, "#3d5afe"); lg.addColorStop(1, "#8b5cf6");
+    ctx.fillStyle = lg; roundRect(ctx, 0, 0, lw, lh, 0.1); ctx.fill();
+    ctx.restore(); resetT();
+    var name = (document.getElementById("office-title-text") || {}).textContent || "AI Office";
+    name = name.replace(/^Офис\s*/i, "");
+    var cc = P(8.1, 0, 1.7), sc = cam.s;
+    ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.save(); ctx.translate(cc.x, cc.y); ctx.transform(1, 0.5, 0, 1, 0, 0);
+    ctx.font = "800 " + (17 * sc) + "px Inter, system-ui, sans-serif"; ctx.fillText(name.toUpperCase(), 0, -3 * sc);
+    ctx.font = "600 " + (8 * sc) + "px Inter, system-ui, sans-serif"; ctx.globalAlpha = .85; ctx.fillText("AI OFFICE  ·  POWERED BY AION", 0, 14 * sc);
+    ctx.restore();
+    /* картины на левой стене */
+    ctx.save(); wallT("x", 3.0, 1.2); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 1.4, 1.0);
+    var pg = ctx.createLinearGradient(0, 0, 1.4, 1.0); pg.addColorStop(0, "#22d3ee"); pg.addColorStop(1, "#8b5cf6");
+    ctx.fillStyle = pg; ctx.fillRect(0.08, 0.08, 1.24, 0.84);
+    ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.beginPath(); ctx.arc(0.7, 0.5, 0.26, 0, 6.3); ctx.fill();
+    ctx.restore(); resetT();
+    ctx = save;
+  }
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+  }
+
+  /* ---------- furniture drawing ---------- */
+  var T = 0;
+  function drawTable(it) {
+    /* режем на сегменты по 1 тайлу, чтобы сортировка с людьми была точной */
+    var n = Math.ceil(it.w), segW = it.w / n;
+    for (var i = 0; i < n; i++) {
+      var X = it.x + i * segW;
+      box(X, it.y, segW, it.d, 0.06, 0.68, "#ffffff", "#dfe6f3", "#cdd7ea");
+      /* ножки/царга */
+      box(X, it.y + 0.05, segW, it.d - 0.1, 0.62, 0, null, "#b8c4de", "#a4b2d2");
+    }
+  }
+  function tableSegs(it) {
+    var out = [], n = Math.ceil(it.w), segW = it.w / n;
+    for (var i = 0; i < n; i++) out.push({ kind: "tseg", x: it.x + i * segW, y: it.y, w: segW, d: it.d, i: i, n: n, key: it.x + i * segW + segW / 2 + it.y + it.d / 2 });
+    return out;
+  }
+  function drawTseg(s) {
+    /* столешница + нижняя часть */
+    box(s.x, s.y + 0.04, s.w, s.d - 0.08, 0.64, 0, "#cfd8ec", "#c3cee6", "#b3c0dc");
+    box(s.x, s.y, s.w, s.d, 0.06, 0.64, "#fdfdff", "#dde5f4", "#c9d4ea");
+    /* перегородка вдоль стола */
+    box(s.x, s.y + s.d / 2 - 0.02, s.w, 0.04, 0.26, 0.7, "#e8eefc", "#cbd6ee", "#b9c7e6");
+    if (s.i === 0) { /* кружка и бумаги на краю */
+      var m = P(s.x + 0.35, s.y + 0.25, 0.7); ctx.fillStyle = "#ef6b6b"; ctx.beginPath(); ctx.ellipse(m.x, m.y - 2 * cam.s, 3.2 * cam.s, 2 * cam.s, 0, 0, 6.3); ctx.fill();
+    }
+  }
+  function drawMonitor(it, working, active) {
+    var x = it.x, y = it.y, face = it.face;
+    /* подставка */
+    var base = P(x + 0.35, y + 0.04, 0.7);
+    ctx.fillStyle = "#4b5670"; ctx.beginPath(); ctx.ellipse(base.x, base.y, 5 * cam.s, 2.4 * cam.s, 0, 0, 6.3); ctx.fill();
+    box(x + 0.32, y + 0.02, 0.06, 0.06, 0.16, 0.7, "#6c7893", "#4b5670", "#3c465c");
+    /* панель */
+    var w = 0.72, d = 0.05, h = 0.43, z = 0.86;
+    box(x, y, w, d, h, z, "#2c3550", "#1e2540", "#1e2540");
+    if (face === "py") {
+      /* виден экран на +y грани */
+      var a = P(x, y + d, z + h), b = P(x + w, y + d, z + h), c = P(x + w, y + d, z), e = P(x, y + d, z);
+      var pad = 0.025;
+      var a2 = P(x + pad, y + d + 0.002, z + h - pad), b2 = P(x + w - pad, y + d + 0.002, z + h - pad), c2 = P(x + w - pad, y + d + 0.002, z + pad), e2 = P(x + pad, y + d + 0.002, z + pad);
+      var gr = ctx.createLinearGradient(a2.x, a2.y, c2.x, c2.y);
+      if (working) { gr.addColorStop(0, "#0e1d3d"); gr.addColorStop(1, "#1b3b7a"); } else { gr.addColorStop(0, "#6aa6f0"); gr.addColorStop(1, "#b9d8ff"); }
+      poly([a2, b2, c2, e2], gr);
+      if (working) {
+        /* строки кода */
+        for (var r = 0; r < 6; r++) {
+          var t0 = 0.06 + r * 0.055, len = 0.25 + ((hash("ln" + r + Math.floor(T * 1.3 + r)) % 100) / 100) * 0.45, ind = (r % 3) * 0.05;
+          var p0 = P(x + 0.07 + ind, y + d + 0.003, z + h - t0 - 0.02), p1 = P(x + 0.07 + ind + len, y + d + 0.003, z + h - t0 - 0.02);
+          ctx.strokeStyle = r % 2 ? "rgba(34,211,238,.95)" : "rgba(167,139,250,.95)"; ctx.lineWidth = 1.6 * cam.s;
+          ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+        }
+        var glow = ctx.createRadialGradient(P(x + w / 2, y + d, z + h / 2).x, P(x + w / 2, y + d, z + h / 2).y, 2, P(x + w / 2, y + d, z + h / 2).x, P(x + w / 2, y + d, z + h / 2).y, 46 * cam.s);
+        glow.addColorStop(0, "rgba(80,160,255,.22)"); glow.addColorStop(1, "rgba(80,160,255,0)");
+        ctx.fillStyle = glow; ctx.fillRect(P(x, y).x - 60 * cam.s, P(x, y).y - 80 * cam.s, 160 * cam.s, 120 * cam.s);
+      } else {
+        poly([P(x + 0.2, y + d + 0.003, z + 0.3), P(x + 0.5, y + d + 0.003, z + 0.3), P(x + 0.5, y + d + 0.003, z + 0.22), P(x + 0.2, y + d + 0.003, z + 0.22)], "rgba(255,255,255,.55)");
+      }
+    }
+    /* клавиатура */
+    var ky = face === "py" ? y + 0.55 : y - 0.05;
+    box(x + 0.1, face === "py" ? y + 0.38 : y - 0.34, 0.5, 0.17, 0.02, 0.7, "#e9eefb", "#c3cde6", "#b0bddc");
+  }
+  function drawChairBase(seat, p) {
+    var x = seat.x, y = seat.y, z = 0.12 + (0), occupied = p && p.sit > 0.5;
+    var base = P(x, y, 0.02);
+    ctx.fillStyle = "rgba(40,50,80,.25)"; ctx.beginPath(); ctx.ellipse(base.x, base.y + 1, 14 * cam.s, 6 * cam.s, 0, 0, 6.3); ctx.fill();
+    ctx.strokeStyle = "#394159"; ctx.lineWidth = 2 * cam.s; ctx.lineCap = "round";
+    for (var k = 0; k < 5; k++) { var a = k * 1.2566 + 0.5; var e = P(x + Math.cos(a) * 0.22, y + Math.sin(a) * 0.22, 0.04); ctx.beginPath(); ctx.moveTo(base.x, base.y - 8 * cam.s); ctx.lineTo(e.x, e.y); ctx.stroke(); }
+    var post = P(x, y, 0.22); capsule(P(x, y, 0.04), post, 3 * cam.s, "#4b556f");
+    box(x - 0.26, y - 0.26, 0.52, 0.52, 0.08, 0.42, "#6a76a0", "#4d5880", "#434d73");
+  }
+  function drawChairBack(seat) {
+    /* спинка у «заднего» края сиденья относительно взгляда */
+    var f = seat.face, bx = Math.cos(f), by = Math.sin(f);
+    var cx = seat.x - bx * 0.27, cy = seat.y - by * 0.27;
+    var along = Math.abs(bx) > Math.abs(by);
+    var w = along ? 0.07 : 0.5, d = along ? 0.5 : 0.07;
+    box(cx - w / 2, cy - d / 2, w, d, 0.5, 0.5, "#7a86b0", "#566191", "#4a5483");
+  }
+  function drawSofa(it) {
+    box(it.x, it.y, it.w, it.d, 0.4, 0, "#8aa0d6", "#6c85c4", "#5f78b8");
+    box(it.x, it.y, 0.28, it.d, 0.45, 0.4, "#9bb0e2", "#6c85c4", "#5f78b8");
+    box(it.x + 0.28, it.y, it.w - 0.28, it.d, 0.12, 0.4, "#a8bbea", "#7e96d0", "#7088c4");
+  }
+  function drawCoffeeTable(it) {
+    box(it.x, it.y, it.w, it.d, 0.05, 0.36, "#fff", "#dfe6f3", "#cdd7ea");
+    box(it.x + 0.05, it.y + 0.05, 0.05, 0.05, 0.36, 0, "#aaa", "#98a", "#889"); box(it.x + it.w - 0.1, it.y + it.d - 0.1, 0.05, 0.05, 0.36, 0, "#aaa", "#98a", "#889");
+  }
+  function drawShelf(it) {
+    var n = Math.ceil(it.w), sw = it.w / n;
+    for (var i = 0; i < n; i++) {
+      var X = it.x + i * sw;
+      box(X, it.y, sw, it.d, 1.9, 0, "#f1ece3", "#ddd4c4", "#cdbfa9");
+      /* книги */
+      for (var s = 0; s < 4; s++) {
+        var z0 = 0.2 + s * 0.45;
+        for (var b = 0; b < 4; b++) {
+          var hh = hash("bk" + i + s + b), col = ["#e0566b", "#3d5afe", "#f2b63c", "#2cb67d", "#8b5cf6", "#22a6d6"][hh % 6];
+          box(X + 0.08 + b * 0.2, it.y + it.d - 0.02, 0.14, 0.02, 0.28 + (hh % 3) * 0.04, z0, col, shade(col, -0.2), shade(col, -0.3));
+        }
+      }
+    }
+  }
+  function drawCoffee(it) {
+    box(it.x, it.y, it.w, it.d, 0.9, 0, "#f4f6fb", "#dde3f1", "#c8d1e6");
+    box(it.x + 0.1, it.y + 0.05, 0.45, 0.4, 0.5, 0.9, "#3b4259", "#2d3347", "#252b3d");
+    var l = P(it.x + 0.33, it.y + 0.45, 1.2); ctx.fillStyle = (Math.sin(T * 3) > 0) ? "#34d399" : "#1d9d73"; ctx.beginPath(); ctx.arc(l.x, l.y, 2 * cam.s, 0, 6.3); ctx.fill();
+    /* пар */
+    ctx.strokeStyle = "rgba(255,255,255,.7)"; ctx.lineWidth = 1.5 * cam.s;
+    for (var i = 0; i < 2; i++) { var sp = P(it.x + 0.3 + i * 0.15, it.y + 0.3, 1.45); ctx.beginPath(); ctx.moveTo(sp.x, sp.y); ctx.bezierCurveTo(sp.x + 4 * cam.s, sp.y - 6 * cam.s - Math.sin(T * 2 + i) * 2, sp.x - 4 * cam.s, sp.y - 10 * cam.s, sp.x + 1, sp.y - 16 * cam.s); ctx.stroke(); }
+  }
+  function drawCooler(it) {
+    box(it.x, it.y, it.w, it.d, 0.95, 0, "#eef2fa", "#d3dbec", "#bfc9e0");
+    var t = P(it.x + it.w / 2, it.y + it.d / 2, 1.0);
+    var g = ctx.createLinearGradient(t.x, t.y - 22 * cam.s, t.x, t.y); g.addColorStop(0, "#bfe6ff"); g.addColorStop(1, "#6cc0f5");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(t.x, t.y - 11 * cam.s, 8 * cam.s, 13 * cam.s, 0, 0, 6.3); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,255,.6)"; ctx.beginPath(); ctx.ellipse(t.x - 3 * cam.s, t.y - 14 * cam.s, 2 * cam.s, 6 * cam.s, 0, 0, 6.3); ctx.fill();
+  }
+  function drawPlant(it) {
+    var r = it.r || 1, base = P(it.x, it.y, 0);
+    ctx.fillStyle = "rgba(40,50,80,.2)"; ctx.beginPath(); ctx.ellipse(base.x, base.y + 2, 14 * cam.s * r, 6 * cam.s * r, 0, 0, 6.3); ctx.fill();
+    box(it.x - 0.2 * r, it.y - 0.2 * r, 0.4 * r, 0.4 * r, 0.42 * r, 0, "#ffffff", "#e3e8f4", "#cfd7ea");
+    var top = P(it.x, it.y, 0.42 * r);
+    for (var i = 0; i < 9; i++) {
+      var a = i * 0.7 + (hash("p" + it.x + it.y) % 6), len = (22 + (i % 3) * 8) * cam.s * r, sway = Math.sin(T * 1.1 + i) * 2.2 * cam.s;
+      var tx = top.x + Math.cos(a) * 16 * cam.s * r + sway, ty = top.y - len * 1.25 - (i % 2) * 6 * cam.s * r;
+      ctx.fillStyle = i % 2 ? "#2f9e63" : "#3fb877";
+      ctx.beginPath(); ctx.moveTo(top.x, top.y); ctx.quadraticCurveTo(top.x + Math.cos(a) * 14 * cam.s * r - 6 * cam.s, (top.y + ty) / 2, tx, ty); ctx.quadraticCurveTo(top.x + Math.cos(a) * 14 * cam.s * r + 8 * cam.s, (top.y + ty) / 2 + 4 * cam.s, top.x, top.y); ctx.fill();
+    }
+  }
+  function drawDirDesk(it) {
+    var n = 3, sw = it.w / n;
+    for (var i = 0; i < n; i++) {
+      var X = it.x + i * sw;
+      box(X, it.y + 0.04, sw, it.d - 0.08, 0.7, 0, "#8a643f", "#6e4d2f", "#5e4128");
+      box(X, it.y, sw, it.d, 0.07, 0.7, "#c89b6a", "#a77b4e", "#946a40");
+    }
+    /* два монитора + лампа */
+    [[6.7, "a"], [8.1, "b"]].forEach(function (m) {
+      var x = m[0], y = 2.55;
+      box(x + 0.3, y + 0.2, 0.08, 0.08, 0.18, 0.77, "#6c7893", "#4b5670", "#3c465c");
+      box(x, y + 0.2, 0.7, 0.05, 0.42, 0.95, "#2c3550", "#1e2540", "#1e2540");
+      var scr = [P(x + 0.03, y + 0.255, 1.34), P(x + 0.67, y + 0.255, 1.34), P(x + 0.67, y + 0.255, 0.98), P(x + 0.03, y + 0.255, 0.98)];
+      var g = ctx.createLinearGradient(scr[0].x, scr[0].y, scr[2].x, scr[2].y); g.addColorStop(0, "#102a5c"); g.addColorStop(1, "#2a5fd1"); poly(scr, g);
+      for (var b = 0; b < 5; b++) { var hgt = 0.06 + ((hash("bar" + b + m[1] + Math.floor(T * 0.8)) % 100) / 100) * 0.22; poly([P(x + 0.08 + b * 0.12, y + 0.256, 1.0), P(x + 0.17 + b * 0.12, y + 0.256, 1.0), P(x + 0.17 + b * 0.12, y + 0.256, 1.0 + hgt), P(x + 0.08 + b * 0.12, y + 0.256, 1.0 + hgt)], b % 2 ? "#22d3ee" : "#a78bfa"); }
+    });
+  }
+  function drawPrinter(it) {
+    box(it.x, it.y, it.w, it.d, 0.45, 0, "#f0f3fa", "#d3dbec", "#bfc9e0");
+    box(it.x + 0.05, it.y + 0.05, it.w - 0.1, it.d - 0.1, 0.12, 0.45, "#e1e7f5", "#c4cee4", "#b3bfda");
+  }
+
+  /* ---------- person drawing ---------- */
+  function drawPerson(p) {
+    if (p.hidden) return;
+    var th = p.heading, F = [Math.cos(th), Math.sin(th)], PP = [-F[1], F[0]];
+    var camDir = (F[0] + F[1]) / Math.SQRT2;      /* >0 — лицом к камере */
+    var sit = p.sit, K = 1.22, s = cam.s * K;
+    var X = p.x, Y = p.y;
+    var bob = p.moving ? Math.abs(Math.sin(p.phase)) * 0.025 : 0;
+    var breathe = Math.sin(p.t * 2.2) * 0.006;
+    var hipZ = lerp(0.98, 0.5, sit) + bob;
+    var sitShift = 0; /* сидя чуть сдвигаем корпус назад на стул */
+    function W(dx, dy, z) { return P(X + (dx - F[0] * 0.04 * sit) * K, Y + (dy - F[1] * 0.04 * sit) * K, z * K); }
+    /* тень */
+    var sh = P(X, Y, 0);
+    ctx.fillStyle = "rgba(30,40,70,.22)"; ctx.beginPath(); ctx.ellipse(sh.x, sh.y, 15 * s, 6.5 * s, 0, 0, 6.3); ctx.fill();
+    var parts = [];
+    var swingA = p.moving ? 1 : 0;
+    /* ноги */
+    [-1, 1].forEach(function (sd) {
+      var ph = p.phase + (sd > 0 ? 0 : Math.PI);
+      var sw = Math.sin(ph) * swingA * 0.2, lift = Math.max(0, Math.cos(ph)) * swingA * 0.1;
+      var hipO = [PP[0] * sd * 0.075, PP[1] * sd * 0.075];
+      var hip = W(hipO[0], hipO[1], hipZ);
+      var kneeStand = W(hipO[0] + F[0] * (sw * 0.55 + 0.03), hipO[1] + F[1] * (sw * 0.55 + 0.03), hipZ * 0.52 + lift * 0.7);
+      var footStand = W(hipO[0] + F[0] * sw, hipO[1] + F[1] * sw, lift);
+      var kneeSit = W(hipO[0] + F[0] * 0.22, hipO[1] + F[1] * 0.22, 0.5);
+      var footSit = W(hipO[0] + F[0] * 0.26, hipO[1] + F[1] * 0.26, 0.02);
+      var knee = { x: lerp(kneeStand.x, kneeSit.x, sit), y: lerp(kneeStand.y, kneeSit.y, sit) };
+      var foot = { x: lerp(footStand.x, footSit.x, sit), y: lerp(footStand.y, footSit.y, sit) };
+      var toe = W(hipO[0] + F[0] * (sw + 0.09), hipO[1] + F[1] * (sw + 0.09), lift);
+      var key = (PP[0] + PP[1]) * sd * 0.075 + (F[0] + F[1]) * (sw * 0.5);
+      parts.push({ k: key, f: function () {
+        capsule(hip, knee, 7.4 * s, p.pants); capsule(knee, foot, 6.2 * s, p.pants);
+        capsule(hip, knee, 2.4 * s, shade(p.pants, 0.18));
+        capsule({ x: foot.x, y: foot.y - 1 * s }, { x: lerp(foot.x, toe.x, 1), y: toe.y - 1 * s }, 5.4 * s, "#1a1d26");
+      } });
+    });
+    /* руки */
+    var shZ = hipZ + 0.52 + breathe;
+    [-1, 1].forEach(function (sd) {
+      var ph = p.phase + (sd > 0 ? Math.PI : 0);
+      var swing = Math.sin(ph) * swingA * 0.16;
+      var shO = [PP[0] * sd * 0.115, PP[1] * sd * 0.115];
+      var shp = W(shO[0], shO[1], shZ);
+      var handW, handSit;
+      var typing = p.working && p.state === "seated" && sit > 0.7;
+      var tj = typing ? Math.sin(p.t * 17 + sd * 1.7) * 0.012 : Math.sin(p.t * 1.3 + sd) * 0.004;
+      handW = W(shO[0] + F[0] * (swing * 0.9) , shO[1] + F[1] * (swing * 0.9), shZ - 0.5);
+      handSit = W(shO[0] * 0.8 + F[0] * 0.34, shO[1] * 0.8 + F[1] * 0.34, 0.8 + tj);
+      var hand = { x: lerp(handW.x, handSit.x, sit), y: lerp(handW.y, handSit.y, sit) };
+      var elbow = { x: (shp.x + hand.x) / 2 + (sd * 1.5 * s), y: (shp.y + hand.y) / 2 + 5 * s };
+      var key = (PP[0] + PP[1]) * sd * 0.115 + (F[0] + F[1]) * (sit > 0.5 ? 0.25 : swing * 0.8);
+      var sleeve = p.isDir ? p.color : p.color;
+      parts.push({ k: key, f: function () {
+        capsule(shp, elbow, 6.4 * s, sleeve); capsule(shp, elbow, 2.2 * s, shade(sleeve, 0.2));
+        capsule(elbow, hand, p.isDir ? 5.4 * s : 4.6 * s, p.isDir ? sleeve : p.skin);
+        ctx.fillStyle = p.skin; ctx.beginPath(); ctx.arc(hand.x, hand.y, 2.8 * s, 0, 6.3); ctx.fill();
+      } });
+    });
+    /* торс */
+    var sl = W(PP[0] * -0.125, PP[1] * -0.125, shZ + 0.02), sr = W(PP[0] * 0.125, PP[1] * 0.125, shZ + 0.02);
+    var hl = W(PP[0] * -0.095, PP[1] * -0.095, hipZ + 0.02), hr = W(PP[0] * 0.095, PP[1] * 0.095, hipZ + 0.02);
+    var neck = W(0, 0, shZ + 0.05), headC = W(F[0] * 0.01, F[1] * 0.01, shZ + 0.2 + bob * 0.5);
+    parts.push({ k: 0, f: function () {
+      var minx = Math.min(sl.x, sr.x, hl.x, hr.x), maxx = Math.max(sl.x, sr.x, hl.x, hr.x);
+      var g = ctx.createLinearGradient(minx, 0, maxx, 0);
+      var base = p.isDir ? "#27345a" : p.color;
+      g.addColorStop(0, shade(base, 0.18)); g.addColorStop(0.55, base); g.addColorStop(1, shade(base, -0.22));
+      ctx.fillStyle = g; ctx.lineJoin = "round"; ctx.lineWidth = 5 * s; ctx.strokeStyle = g;
+      ctx.beginPath(); ctx.moveTo(sl.x, sl.y); ctx.lineTo(sr.x, sr.y); ctx.lineTo(hr.x, hr.y); ctx.lineTo(hl.x, hl.y); ctx.closePath(); ctx.fill(); ctx.stroke();
+      /* рубашка/галстук директора */
+      if (p.isDir && camDir > -0.1) {
+        var cx = (sl.x + sr.x) / 2 + (F[0] - F[1]) * 2 * s, cy = (sl.y + sr.y) / 2;
+        ctx.globalAlpha = clamp(camDir * 2 + 0.2, 0, 1);
+        ctx.fillStyle = "#f5f7fc"; ctx.beginPath(); ctx.moveTo(cx - 4 * s, cy); ctx.lineTo(cx + 4 * s, cy); ctx.lineTo(cx, cy + 14 * s); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#c2273a"; ctx.beginPath(); ctx.moveTo(cx - 1.6 * s, cy + 1 * s); ctx.lineTo(cx + 1.6 * s, cy + 1 * s); ctx.lineTo(cx + 2.4 * s, cy + 14 * s); ctx.lineTo(cx, cy + 17 * s); ctx.lineTo(cx - 2.4 * s, cy + 14 * s); ctx.closePath(); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      /* ремень */
+      ctx.strokeStyle = "rgba(0,0,0,.28)"; ctx.lineWidth = 1.6 * s; ctx.beginPath(); ctx.moveTo(hl.x, hl.y); ctx.lineTo(hr.x, hr.y); ctx.stroke();
+      /* шея */
+      capsule({ x: neck.x, y: neck.y }, { x: headC.x, y: headC.y + 6 * s }, 4.6 * s, shade(p.skin, -0.08));
+    } });
+    /* длинные волосы за спиной / перед спиной */
+    if (p.hairStyle === 1) {
+      var back = W(-F[0] * 0.03, -F[1] * 0.03, shZ - 0.06);
+      parts.push({ k: camDir > 0 ? -2 : 3, f: function () {
+        ctx.fillStyle = p.hair; ctx.beginPath(); ctx.ellipse(back.x, back.y, 8.6 * s, 14 * s, 0, 0, 6.3); ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,.1)"; ctx.beginPath(); ctx.ellipse(back.x - 2 * s, back.y - 3 * s, 2.4 * s, 9 * s, 0, 0, 6.3); ctx.fill();
+      } });
+    }
+    /* голова */
+    parts.push({ k: 9, f: function () {
+      var hr = 7.4 * s, hx = headC.x, hy = headC.y - 1 * s;
+      var front = camDir;
+      var fs = { x: (F[0] - F[1]) * 0.5, y: (F[0] + F[1]) * 0.25 }; /* экранный вектор взгляда */
+      if (front < 0.0) {
+        /* затылок: полностью волосы */
+        ctx.fillStyle = shade(p.skin, -0.05); ctx.beginPath(); ctx.ellipse(hx, hy, hr, hr * 1.12, 0, 0, 6.3); ctx.fill();
+        ctx.fillStyle = p.hair; ctx.beginPath(); ctx.ellipse(hx, hy - 0.4 * s, hr * 1.05, hr * 1.12, 0, 0, 6.3); ctx.fill();
+        ctx.fillStyle = "rgba(255,255,255,.12)"; ctx.beginPath(); ctx.ellipse(hx - 2.2 * s, hy - 3.2 * s, hr * 0.38, hr * 0.5, -0.5, 0, 6.3); ctx.fill();
+      } else {
+        var gh = ctx.createRadialGradient(hx - 2 * s, hy - 2.5 * s, 1, hx, hy, hr * 1.2);
+        gh.addColorStop(0, shade(p.skin, 0.2)); gh.addColorStop(1, shade(p.skin, -0.12));
+        ctx.fillStyle = gh; ctx.beginPath(); ctx.ellipse(hx, hy, hr, hr * 1.12, 0, 0, 6.3); ctx.fill();
+        /* уши */
+        ctx.fillStyle = shade(p.skin, -0.08);
+        ctx.beginPath(); ctx.arc(hx - hr * 0.98, hy + 1 * s, 1.8 * s, 0, 6.3); ctx.arc(hx + hr * 0.98, hy + 1 * s, 1.8 * s, 0, 6.3); ctx.fill();
+        /* лицо */
+        var fx = hx + fs.x * hr * 0.95, fy = hy + 1.2 * s + fs.y * hr * 0.4;
+        var ex = (PP[0] - PP[1]) * 0.5 * hr * 0.5, ey = (PP[0] + PP[1]) * 0.25 * hr * 0.5;
+        ctx.globalAlpha = clamp(front * 2.2, 0, 1);
+        ctx.fillStyle = "#1c1f2b";
+        ctx.beginPath(); ctx.ellipse(fx - ex, fy - ey, 1.25 * s, 1.7 * s, 0, 0, 6.3); ctx.ellipse(fx + ex, fy + ey, 1.25 * s, 1.7 * s, 0, 0, 6.3); ctx.fill();
+        ctx.strokeStyle = "rgba(60,40,30,.55)"; ctx.lineWidth = 1 * s;
+        ctx.beginPath(); ctx.moveTo(fx - ex * 1.6, fy - ey * 1.6 - 3 * s); ctx.lineTo(fx - ex * 0.5, fy - ey * 0.5 - 3.3 * s); ctx.moveTo(fx + ex * 0.5, fy + ey * 0.5 - 3.3 * s); ctx.lineTo(fx + ex * 1.6, fy + ey * 1.6 - 3 * s); ctx.stroke();
+        ctx.strokeStyle = "rgba(150,70,60,.7)"; ctx.lineWidth = 1.1 * s;
+        ctx.beginPath(); ctx.moveTo(fx - 1.6 * s + fs.x * 0.5, fy + 3.4 * s); ctx.quadraticCurveTo(fx + fs.x * 0.5, fy + 4.6 * s, fx + 1.6 * s + fs.x * 0.5, fy + 3.4 * s); ctx.stroke();
+        ctx.fillStyle = "rgba(0,0,0,.08)"; ctx.beginPath(); ctx.ellipse(fx + fs.x * 0.6, fy + 1.8 * s, 1 * s, 1.3 * s, 0, 0, 6.3); ctx.fill();
+        ctx.globalAlpha = 1;
+        if (p.beard) { ctx.fillStyle = shade(p.hair, 0.05); ctx.globalAlpha = clamp(front * 1.5, 0, 0.9); ctx.beginPath(); ctx.ellipse(fx, fy + 4.2 * s, hr * 0.66, hr * 0.5, 0, 0, Math.PI); ctx.fill(); ctx.globalAlpha = 1; }
+        /* волосы-«шапка» */
+        ctx.save(); ctx.beginPath(); ctx.rect(hx - hr * 1.3, hy - hr * 1.5, hr * 2.6, hr * 1.5 + 0.6 * s - fs.y * 2 * s + (p.hairStyle === 3 ? 0 : 0)); ctx.clip();
+        ctx.fillStyle = p.hair; ctx.beginPath(); ctx.ellipse(hx - fs.x * 0.4, hy - 1.1 * s, hr * 1.07, hr * 1.14, 0, 0, 6.3); ctx.fill();
+        ctx.restore();
+        if (p.hairStyle === 1 || p.female) { ctx.fillStyle = p.hair; ctx.beginPath(); ctx.ellipse(hx - hr * 0.95, hy + 3 * s, 2.4 * s, 6 * s, 0.1, 0, 6.3); ctx.ellipse(hx + hr * 0.95, hy + 3 * s, 2.4 * s, 6 * s, -0.1, 0, 6.3); ctx.fill(); }
+        ctx.fillStyle = "rgba(255,255,255,.14)"; ctx.beginPath(); ctx.ellipse(hx - 2.4 * s, hy - 4.8 * s, hr * 0.42, hr * 0.28, -0.4, 0, 6.3); ctx.fill();
+      }
+      if (p.hairStyle === 2) { ctx.fillStyle = p.hair; ctx.beginPath(); ctx.arc(hx - (front < 0 ? 0 : fs.x * 0.2), hy - hr * 1.08, hr * 0.5, 0, 6.3); ctx.fill(); }
+    } });
+    parts.sort(function (a, b) { return a.k - b.k; });
+    parts.forEach(function (q) { q.f(); });
+    /* частицы кода */
+    if (p.particles.length) {
+      var top = P(X, Y, 2.2);
+      ctx.font = "700 " + (10 * s) + "px ui-monospace, Consolas, monospace"; ctx.textAlign = "center";
+      p.particles.forEach(function (q) {
+        ctx.globalAlpha = Math.max(0, 1 - q.t / 1.6) * 0.9; ctx.fillStyle = "#3d5afe";
+        ctx.fillText(q.ch, top.x + q.x * 60 * s, top.y - q.t * 26 * s);
+      });
+      ctx.globalAlpha = 1;
+    }
+  }
+  function drawLabel(p) {
+    if (p.hidden) return;
+    var top = P(p.x, p.y, lerp(2.5, 2.3, p.sit)), s = cam.s;
+    var lim = cam.w < 640 ? 8 : 15, txt = p.name.length > lim ? p.name.slice(0, lim - 1) + "…" : p.name;
+    ctx.font = "700 " + Math.max(9, 10.5 * s) + "px Inter, system-ui, sans-serif";
+    var w = ctx.measureText(txt).width + 22 * s, h = 17 * s, x = top.x - w / 2, y = top.y - 22 * s;
+    var hovered = p === hoverP;
+    ctx.save();
+    ctx.shadowColor = "rgba(40,70,160,.25)"; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+    ctx.fillStyle = "rgba(255,255,255," + (hovered ? 1 : 0.93) + ")";
+    roundRect(ctx, x, y, w, h, h / 2); ctx.fill();
+    ctx.restore();
+    var st = p.agent.status, dot = st === "busy" ? "#f59e0b" : st === "error" || st === "offline" ? "#e11d48" : "#10b981";
+    ctx.fillStyle = dot; ctx.beginPath(); ctx.arc(x + 9 * s, y + h / 2, 3.2 * s, 0, 6.3); ctx.fill();
+    if (st === "busy") { ctx.strokeStyle = "rgba(245,158,11," + (0.5 - 0.5 * Math.cos(T * 4)) + ")"; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(x + 9 * s, y + h / 2, 3.2 * s + 2 + 3 * Math.abs(Math.sin(T * 2)), 0, 6.3); ctx.stroke(); }
+    ctx.fillStyle = "#0f1a33"; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(txt, x + 16 * s, y + h / 2 + 0.5);
+    if (hovered) { var g = P(p.x, p.y, 0); ctx.strokeStyle = "rgba(61,90,254,.8)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(g.x, g.y, 20 * s, 9 * s, 0, 0, 6.3); ctx.stroke(); }
+    if (p.bubble) {
+      var b = p.bubble, a = clamp(Math.min(b.ttl * 2, 1), 0, 1);
+      ctx.font = "600 " + Math.max(10, 11.5 * s) + "px Inter, system-ui, sans-serif";
+      var bw = ctx.measureText(b.text).width + 18 * s, bh = 22 * s, bx = top.x - bw / 2, by = y - bh - 8 * s - Math.sin(T * 3) * 1.5;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = "#fff"; ctx.shadowColor = "rgba(40,70,160,.3)"; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+      roundRect(ctx, bx, by, bw, bh, 9 * s); ctx.fill();
+      ctx.shadowColor = "transparent"; ctx.beginPath(); ctx.moveTo(top.x - 4 * s, by + bh - 0.5); ctx.lineTo(top.x + 4 * s, by + bh - 0.5); ctx.lineTo(top.x, by + bh + 6 * s); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#0f1a33"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(b.text, top.x, by + bh / 2 + 0.5);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /* ---------- главный кадр ---------- */
+  var hoverP = null;
+  var drawables = [];
+  function buildDrawables() {
+    drawables.length = 0;
+    items.forEach(function (it) {
+      switch (it.kind) {
+        case "table": tableSegs(it).forEach(function (sg) { drawables.push({ k: sg.key, f: function () { drawTseg(sg); } }); }); break;
+        case "monitor": drawables.push({ k: it.x + 0.74 + it.y + (it.face === "py" ? 0.78 : 0.4) + 0.55, f: function () { drawMonitor(it, monitorWorking(it), true); } }); break;
+        case "dirdesk": drawables.push({ k: it.x + it.w / 2 + it.y + it.d / 2 - 0.6, f: function () { drawDirDesk(it); } }); break;
+        case "sofa": drawables.push({ k: it.x + it.w + it.y + it.d / 2 - 0.5, f: function () { drawSofa(it); } }); break;
+        case "coffeetable": drawables.push({ k: it.x + it.w / 2 + it.y + it.d / 2, f: function () { drawCoffeeTable(it); } }); break;
+        case "shelf": { var n = Math.ceil(it.w), sw = it.w / n; for (var i = 0; i < n; i++) (function (i) { var sg = { x: it.x + i * sw, y: it.y, w: sw, d: it.d }; drawables.push({ k: sg.x + sw / 2 + sg.y + sg.d / 2, f: function () { drawShelfSeg(it, i, sw); } }); })(i); break; }
+        case "coffee": drawables.push({ k: it.x + it.w / 2 + it.y + it.d / 2, f: function () { drawCoffee(it); } }); break;
+        case "cooler": drawables.push({ k: it.x + it.w / 2 + it.y + it.d / 2, f: function () { drawCooler(it); } }); break;
+        case "plant": drawables.push({ k: it.x + it.y + 0.1, f: function () { drawPlant(it); } }); break;
+        case "printer": drawables.push({ k: it.x + it.w / 2 + it.y + it.d / 2 - 0.2, f: function () { drawPrinter(it); } }); break;
+        case "chair": {
+          var seat = it.seat, ff = seat.face;
+          drawables.push({ k: seat.x + seat.y - 0.05, f: function () { drawChairBase(seat, seat.person); } });
+          /* спинка: если она ближе к камере — рисуем после человека */
+          var backCam = -(Math.cos(ff) + Math.sin(ff)) > 0;
+          drawables.push({ k: seat.x + seat.y + (backCam ? 0.42 : -0.3), f: function () { drawChairBack(seat); } });
+          break;
+        }
+      }
+    });
+  }
+  function drawShelfSeg(it, i, sw) {
+    var X = it.x + i * sw;
+    box(X, it.y, sw, it.d, 1.1, 0, "#f1ece3", "#ddd4c4", "#cdbfa9");
+    for (var s = 0; s < 2; s++) {
+      var z0 = 0.25 + s * 0.45;
+      for (var b = 0; b < 4; b++) {
+        var hh = hash("bk" + i + s + b), col = ["#e0566b", "#3d5afe", "#f2b63c", "#2cb67d", "#8b5cf6", "#22a6d6"][hh % 6];
+        box(X + 0.08 + b * 0.22, it.y + it.d, 0.15, 0.02, 0.3 + (hh % 3) * 0.04, z0, col, shade(col, -0.2), shade(col, -0.3));
+      }
+    }
+  }
+  function monitorWorking(it) {
+    /* экран горит, если за столом сидит работающий сотрудник у этого монитора */
+    var seatsHere = seats.filter(function (s) { return s.zone === it.cluster && Math.abs(s.x - (it.x + 0.35)) < 0.3 && ((it.face === "py") ? s.y > it.y : s.y < it.y) ; });
+    return seatsHere.some(function (s) { return s.person && s.person.working && !s.person.hidden; });
+  }
+  var last = 0, fps = 0;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (document.hidden) return;
+    var r = cv.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight || r.width < 10) return;
+    var dt = Math.min(0.05, (now - last) / 1000 || 0.016); last = now; T += dt;
+    if (reduce && (now - (frame.lt || 0)) < 80) return; frame.lt = now;
+    Object.keys(people).forEach(function (k) { updatePerson(people[k], dt); });
+    ctx.setTransform(cam.dpr, 0, 0, cam.dpr, 0, 0);
+    ctx.clearRect(0, 0, cam.w, cam.h);
+    ctx.drawImage(staticLayer, 0, 0, cam.w, cam.h);
+    /* динамика стены: экран-дашборд */
+    drawWallScreen();
+    var list = drawables.slice();
+    Object.keys(people).forEach(function (k) { var p = people[k]; if (!p.hidden) list.push({ k: p.x + p.y + (p.sit > 0.5 ? 0.12 : 0), f: function () { drawPerson(p); } }); });
+    list.sort(function (a, b) { return a.k - b.k; });
+    list.forEach(function (d) { d.f(); });
+    Object.keys(people).forEach(function (k) { drawLabel(people[k]); });
+    if (cv.dataset.empty) {
+      ctx.font = "700 " + (15 * cam.s) + "px Inter, sans-serif"; ctx.fillStyle = "rgba(15,26,51,.55)"; ctx.textAlign = "center";
+      ctx.fillText("Пока нет агентов — добавьте их на вкладке «Команда»", cam.w / 2, cam.h - 18);
+    }
+    /* вечерний свет */
+    if (isNight()) { ctx.fillStyle = "rgba(20,30,80,.10)"; ctx.fillRect(0, 0, cam.w, cam.h); }
+  }
+  function drawWallScreen() {
+    ctx.save(); wallT("y", 11.2, 1.5);
+    var w = 2.0, h = 1.0;
+    ctx.fillStyle = "#101a36"; roundRect(ctx, -0.06, -0.06, w + 0.12, h + 0.12, 0.05); ctx.fill();
+    var g = ctx.createLinearGradient(0, h, w, 0); g.addColorStop(0, "#0b1a3d"); g.addColorStop(1, "#1d3f8f"); ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    ctx.restore(); resetT();
+    /* бары: рисуем в экранных координатах */
+    var o = P(11.2, 0, 1.25 + 0.05);
+    var bars = 8;
+    for (var i = 0; i < bars; i++) {
+      var v = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(T * (1 + i * 0.13) + i * 1.7));
+      var x0 = 11.2 + 0.2 + i * 0.2, hh = v * 0.62;
+      poly([P(x0, 0, 1.55), P(x0 + 0.12, 0, 1.55), P(x0 + 0.12, 0, 1.55 + hh), P(x0, 0, 1.55 + hh)], i % 2 ? "#a78bfa" : "#22d3ee");
+    }
+    var tt = P(12.15, 0, 2.25); ctx.fillStyle = "rgba(180,220,255,.9)"; ctx.font = "700 " + (9 * cam.s) + "px Inter, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.save(); ctx.translate(tt.x, tt.y); ctx.transform(1, 0.5, 0, 1, 0, 0); ctx.fillText("AION · LIVE", 0, 0); ctx.restore();
+  }
+
+  /* ---------- размеры ---------- */
+  function resize() {
+    var r = scene.getBoundingClientRect(), w = Math.max(280, r.width);
+    var mobile = w < 640;
+    var h = Math.round(clamp(w * (mobile ? 0.68 : 0.6), 230, 620));
+    scene.style.height = h + "px";
+    cam.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    cam.w = w; cam.h = h;
+    cv.width = Math.round(w * cam.dpr); cv.height = Math.round(h * cam.dpr);
+    cv.style.width = w + "px"; cv.style.height = h + "px";
+    var minX = -GH * TW / 2, maxX = GW * TW / 2, minY = -3.2 * ZPX, maxY = (GW + GH) * TH / 2 + 8;
+    var ww = maxX - minX, wh = maxY - minY;
+    cam.s = Math.min((w - 8) / ww, (h - (mobile ? 22 : 36)) / wh);
+    cam.ox = w / 2 - (minX + ww / 2) * cam.s;
+    cam.oy = 14 - minY * cam.s;
+    staticLayer = document.createElement("canvas");
+    staticLayer.width = cv.width; staticLayer.height = cv.height;
+    drawStatic(); resetT();
+    buildDrawables();
+  }
+  var lastW = 0;
+  if (window.ResizeObserver) new ResizeObserver(function () { var w = Math.round(scene.getBoundingClientRect().width); if (w !== lastW) { lastW = w; resize(); } }).observe(scene.parentNode);
+  window.addEventListener("resize", resize);
+
+  /* ---------- взаимодействие ---------- */
+  function pick(ev) {
+    var r = cv.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top, best = null, bd = 1e9;
+    Object.keys(people).forEach(function (k) {
+      var p = people[k]; if (p.hidden) return;
+      var c = P(p.x, p.y, 1.0), d = Math.hypot(mx - c.x, (my - c.y) * 0.62);
+      if (d < 26 * cam.s && d < bd) { bd = d; best = p; }
+    });
+    return best;
+  }
+  cv.addEventListener("pointermove", function (ev) {
+    var p = pick(ev); hoverP = p; cv.style.cursor = p && !p.isDir ? "pointer" : "default";
+    if (p) {
+      var r = cv.getBoundingClientRect(), c = P(p.x, p.y, 1.0);
+      showOfficeTooltip(p.agent, { getBoundingClientRect: function () { return { left: r.left + c.x - 20, top: r.top + c.y - 50, right: r.left + c.x + 20, bottom: r.top + c.y + 30, width: 40, height: 80 }; } });
+    } else hideOfficeTooltip();
+  });
+  cv.addEventListener("pointerleave", function () { hoverP = null; hideOfficeTooltip(); });
+  cv.addEventListener("click", function (ev) { var p = pick(ev); if (p && !p.isDir) selectMention(p.agent); });
+
+  /* ---------- запуск ---------- */
+  try {
+    scene.classList.add("iso-on");
+    resize();
+    syncAgents();
+    requestAnimationFrame(frame);
+  } catch (e) {
+    scene.classList.remove("iso-on"); console.error("iso office failed", e);
   }
 })();
 </script>
