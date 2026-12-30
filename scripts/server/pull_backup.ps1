@@ -10,6 +10,7 @@ param(
 )
 $ErrorActionPreference = "Stop"
 if (-not $Server) { throw "set -Server ubuntu@<ip> or the AIOFFICE_SERVER environment variable" }
+if ($Server -notmatch "@") { $Server = "ubuntu@$Server" }
 New-Item -ItemType Directory -Force $Dest | Out-Null
 
 # Newest db + files archive only (they are full copies, not increments).
