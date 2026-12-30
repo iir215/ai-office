@@ -19,13 +19,20 @@ apt-get install -y ca-certificates curl gnupg ufw fail2ban unattended-upgrades n
 dpkg-reconfigure -f noninteractive unattended-upgrades
 
 # SSH: keys only, no root login.
-cat > /etc/ssh/sshd_config.d/90-hardening.conf <<'EOF'
+# sshd keeps the FIRST value it reads and reads sshd_config.d/ alphabetically, so our file must sort
+# before cloud-init's 50-cloud-init.conf (which ships "PasswordAuthentication yes" on many VPS images).
+rm -f /etc/ssh/sshd_config.d/90-hardening.conf
+sed -i 's/^[[:space:]]*PasswordAuthentication[[:space:]]\+yes/PasswordAuthentication no/I' \
+  /etc/ssh/sshd_config.d/*.conf /etc/ssh/sshd_config 2>/dev/null || true
+cat > /etc/ssh/sshd_config.d/00-hardening.conf <<'EOF'
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 PermitRootLogin no
 MaxAuthTries 3
 EOF
+sshd -t
 systemctl reload ssh || systemctl reload sshd
+sshd -T | grep -qi '^passwordauthentication no' || { echo "password login is still on"; exit 1; }
 
 # Firewall: only SSH and web in. Docker publishes nothing outside 127.0.0.1 in our compose file.
 ufw default deny incoming
