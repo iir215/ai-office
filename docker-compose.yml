@@ -38,6 +38,9 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
     command: python -m app.telegram_bot
+    volumes:
+    # the bot saves the owner's photos into static/assets: they must outlive the container
+    - ./backend/app/static:/app/app/static
     depends_on:
       - postgres
       - redis
@@ -110,7 +113,8 @@ services:
     environment:
       POSTGRES_DB: aion
       POSTGRES_USER: aion
-      POSTGRES_PASSWORD: aion
+      # Set POSTGRES_PASSWORD in ./.env (next to this file); DATABASE_URL in backend/.env uses the same.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
