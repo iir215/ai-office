@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      :root { --dark: #141414; --mustard: #fcc904; --paper: #fff6d6; --red: #ff4d2e; --font-display: "Oswald", sans-serif; --font-body: "Inter", sans-serif; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--dark); }
+      #root { position: relative; width: 1920px; height: 1080px; background: var(--dark); font-family: var(--font-body); color: var(--paper); perspective: 2400px; overflow: hidden; }
+      .scene { position: absolute; inset: 0; overflow: hidden; }
+      .abs { position: absolute; }
+      .disp { font-family: var(--font-display); font-weight: 700; text-transform: uppercase; line-height: 1; }
+      .mus { color: var(--mustard); }
+
+      #s1 { background: var(--dark); }
+      #s2 { background: var(--mustard); color: var(--dark); }
+      #s3 { background: #1b1b1b; }
+      #s4 { background: var(--dark); }
+      #s5 { background: var(--paper); color: var(--dark); }
+      #s6 { background: #0e1620; }
+      #s7 { background: var(--mustard); color: var(--dark); }
+
+      .card { position: absolute; width: 400px; height: 220px; border: 6px solid var(--dark); background: var(--paper); color: var(--dark); box-shadow: 14px 14px 0 var(--dark); padding: 24px 28px; }
+      .card .t { font-family: var(--font-display); font-weight: 700; font-size: 58px; text-transform: uppercase; }
+      .card .d { font-size: 28px; font-weight: 700; margin-top: 10px; }
+      .chip { position: absolute; border: 5px solid var(--dark); background: var(--mustard); color: var(--dark); box-shadow: 10px 10px 0 var(--dark); font-family: var(--font-display); font-weight: 700; text-transform: uppercase; font-size: 46px; padding: 22px 26px; width: 400px; height: 150px; }
+      .chip small { display: block; font-family: var(--font-body); font-size: 24px; font-weight: 700; text-transform: none; margin-top: 8px; }
+      .bar { position: absolute; bottom: 160px; width: 260px; background: var(--mustard); }
+      .lab { position: absolute; width: 360px; text-align: center; font-family: var(--font-display); font-weight: 700; font-size: 64px; text-transform: uppercase; }
+      .row { position: absolute; left: 150px; width: 820px; height: 64px; border-left: 8px solid var(--mustard); background: #16222f; font-size: 30px; font-weight: 700; padding: 16px 24px; opacity: 0; }
+      .tick { position: absolute; left: 170px; width: 1500px; white-space: nowrap; font-family: var(--font-display); font-weight: 700; font-size: 78px; text-transform: uppercase; opacity: 0; }
+      .box { display: inline-block; width: 78px; height: 78px; border: 8px solid var(--dark); margin-right: 36px; vertical-align: -10px; position: relative; }
+      .box i { position: absolute; left: 14px; top: -10px; width: 28px; height: 56px; border-right: 14px solid var(--dark); border-bottom: 14px solid var(--dark); transform: rotate(40deg); opacity: 0; }
+      #fx { position: absolute; inset: 0; pointer-events: none; }
+      #flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
+      #slash { position: absolute; top: -200px; left: -900px; width: 700px; height: 1500px; background: var(--dark); opacity: 0; }
+      #slash2 { position: absolute; top: -200px; left: -1200px; width: 380px; height: 1500px; background: var(--mustard); opacity: 0; }
+      .gl { position: absolute; left: 0; width: 1920px; opacity: 0; }
+      #pix { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(16, 1fr); grid-template-rows: repeat(9, 1fr); }
+      #pix div { background: var(--dark); opacity: 0; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="36" data-width="1920" data-height="1080">
+
+      <!-- 1: hook -->
+      <div id="s1" class="scene clip" data-start="0" data-duration="3.3" data-track-index="0">
+        <img id="s1-logo" class="abs" src="assets/logo.png" alt="Bonch burgers" style="left:560px; top:250px; width:800px; opacity:0;" />
+        <div id="s1-a" class="abs disp" style="left:0; width:1920px; top:560px; text-align:center; font-size:170px; opacity:0;">Один день.</div>
+        <div id="s1-b" class="abs disp mus" style="left:0; width:1920px; top:740px; text-align:center; font-size:170px; opacity:0;">Три новых оружия.</div>
+      </div>
+
+      <!-- 2: Higgsfield -->
+      <div id="s2" class="scene clip" data-start="3" data-duration="5.2" data-track-index="0">
+        <div id="s2-big" class="abs disp" style="left:90px; top:80px; font-size:230px;">Higgsfield</div>
+        <div id="s2-sub" class="abs disp" style="left:96px; top:330px; font-size:84px; background:var(--dark); color:var(--mustard); padding:12px 28px;">подключён</div>
+        <div id="s2-c1" class="card" style="left:120px; top:560px;"><div class="t">Seedance 2.0</div><div class="d">по умолчанию. 9:16, звук, фото-референсы</div></div>
+        <div id="s2-c2" class="card" style="left:760px; top:560px;"><div class="t">Kling 2.5</div><div class="d">быстро и дёшево, без звука</div></div>
+        <div id="s2-c3" class="card" style="left:1400px; top:560px;"><div class="t">Soul</div><div class="d">картинки и стартовые кадры</div></div>
+        <div id="s2-mm" class="abs disp" style="left:120px; top:900px; font-size:48px; opacity:0;">MiniMax остаётся запасным</div>
+      </div>
+
+      <!-- 3: Bonchbrik -->
+      <div id="s3" class="scene clip" data-start="8" data-duration="6.2" data-track-index="0">
+        <div id="s3-t1" class="abs disp" style="left:120px; top:200px; font-size:150px;">Бончбрик</div>
+        <div id="s3-t2" class="abs disp mus" style="left:120px; top:360px; font-size:150px;">запущен</div>
+        <div id="s3-l1" class="abs" style="left:124px; top:600px; width:900px; font-size:48px; font-weight:700; opacity:0;">10 секунд. Русская речь. Коробка с логотипом.</div>
+        <div id="s3-btn" class="abs disp" style="left:124px; top:780px; font-size:64px; background:var(--mustard); color:var(--dark); padding:24px 40px; border:6px solid var(--paper); opacity:0;">Пост №23: ждёт ✅</div>
+        <div id="s3-phone" class="abs" style="left:1130px; top:70px; width:620px; height:940px; background:#000; border:14px solid #555; border-radius:70px; overflow:hidden; opacity:0;">
+        </div>
+      </div>
+
+      <video id="s3-vid" class="clip" data-start="8.6" data-duration="5.4" data-track-index="1" muted playsinline src="assets/bonchbrik.mp4" style="position:absolute; left:1144px; top:84px; width:592px; height:912px; object-fit:cover; border-radius:56px; opacity:0;"></video>
+
+      <!-- 4: prices -->
+      <div id="s4" class="scene clip" data-start="14" data-duration="7.2" data-track-index="0">
+        <div id="s4-t" class="abs disp" style="left:120px; top:70px; font-size:130px;">Цена <span class="mus">видна заранее</span></div>
+        <div id="s4-b1" class="bar" style="left:140px; height:0; background:#8fd694;"></div>
+        <div id="s4-b2" class="bar" style="left:540px; height:0; background:#7ec8ff;"></div>
+        <div id="s4-b3" class="bar" style="left:940px; height:0;"></div>
+        <div id="s4-n1" class="lab" style="left:90px; top:760px; opacity:0;">$<span id="s4-v1">0.00</span></div>
+        <div id="s4-n2" class="lab" style="left:490px; top:700px; opacity:0;">$<span id="s4-v2">0.00</span></div>
+        <div id="s4-n3" class="lab" style="left:890px; top:260px; opacity:0; color:var(--mustard);">$<span id="s4-v3">0.00</span></div>
+        <div id="s4-k1" class="abs" style="left:140px; top:930px; width:260px; text-align:center; font-size:34px; font-weight:700; opacity:0;">Soul<br />картинка</div>
+        <div id="s4-k2" class="abs" style="left:540px; top:930px; width:260px; text-align:center; font-size:34px; font-weight:700; opacity:0;">Kling<br />5 секунд</div>
+        <div id="s4-k3" class="abs" style="left:940px; top:930px; width:260px; text-align:center; font-size:34px; font-weight:700; opacity:0;">Seedance<br />10 секунд</div>
+        <svg class="abs" style="left:1350px; top:300px; width:460px; height:460px; opacity:0;" id="s4-ring" viewBox="0 0 200 200">
+          <circle cx="100" cy="100" r="80" fill="none" stroke="#333" stroke-width="26" />
+          <circle id="s4-arc" cx="100" cy="100" r="80" fill="none" stroke="#fcc904" stroke-width="26" stroke-dasharray="502.65" stroke-dashoffset="502.65" transform="rotate(-90 100 100)" />
+        </svg>
+        <div id="s4-bal" class="abs disp" style="left:1350px; top:480px; width:460px; text-align:center; font-size:96px; opacity:0;">$<span id="s4-vb">5.00</span></div>
+        <div id="s4-balk" class="abs" style="left:1350px; top:780px; width:460px; text-align:center; font-size:34px; font-weight:700; opacity:0;">баланс Higgsfield</div>
+      </div>
+
+      <!-- 5: Hyperframes -->
+      <div id="s5" class="scene clip" data-start="21" data-duration="7.2" data-track-index="0">
+        <div id="s5-t1" class="abs disp" style="left:90px; top:50px; font-size:150px;">7 навыков</div>
+        <div id="s5-t2" class="abs disp" style="left:90px; top:210px; font-size:90px; background:var(--dark); color:var(--mustard); padding:10px 26px;">0 $ за рендер</div>
+        <div id="s5-k1" class="chip" style="left:90px; top:420px;">hyperframes<small>главный: видео из HTML</small></div>
+        <div id="s5-k2" class="chip" style="left:520px; top:420px;">cli<small>сборка и рендер</small></div>
+        <div id="s5-k3" class="chip" style="left:950px; top:420px;">registry<small>450 готовых блоков</small></div>
+        <div id="s5-k4" class="chip" style="left:1380px; top:420px;">media-use<small>звук и музыка</small></div>
+        <div id="s5-k5" class="chip" style="left:90px; top:640px;">figma<small>дизайн в видео</small></div>
+        <div id="s5-k6" class="chip" style="left:520px; top:640px;">slideshow<small>презентации</small></div>
+        <div id="s5-k7" class="chip" style="left:950px; top:640px;">remotion<small>перенос анимаций</small></div>
+        <div id="s5-promo" class="abs" style="left:1380px; top:640px; width:330px; height:150px; background:var(--dark); border:5px solid var(--dark); box-shadow:10px 10px 0 var(--mustard); color:var(--mustard); text-align:center; font-family:var(--font-display); font-weight:700; text-transform:uppercase; font-size:50px; padding-top:16px; opacity:0;">Скидка 10%<br /><span style="font-size:32px; color:var(--paper);">студентам</span></div>
+        <div id="s5-foot" class="abs" style="left:90px; top:900px; font-size:40px; font-weight:700; opacity:0;">Первая заставка Bonch уже отрендерена: 15 секунд, бесплатно.</div>
+      </div>
+
+      <!-- 6: POS -->
+      <div id="s6" class="scene clip" data-start="27.7" data-duration="5.6" data-track-index="0">
+        <div id="s6-t1" class="abs disp" style="left:150px; top:90px; font-size:130px;">Данные кассы</div>
+        <div id="s6-t2" class="abs disp mus" style="left:150px; top:230px; font-size:130px;">скоро</div>
+        <div id="s6-r1" class="row" style="top:470px;">Чек №1042 · бургер Bonch + фри · 54 000</div>
+        <div id="s6-r2" class="row" style="top:560px;">Чек №1043 · 2 × комбо · 118 000</div>
+        <div id="s6-r3" class="row" style="top:650px;">Чек №1044 · студент −10% · 48 600</div>
+        <div id="s6-r4" class="row" style="top:740px;">Смена закрыта · итог за день</div>
+        <svg class="abs" style="left:1050px; top:420px; width:760px; height:480px;" viewBox="0 0 760 480">
+          <line x1="0" y1="470" x2="760" y2="470" stroke="#2c3a4a" stroke-width="4" />
+          <polyline id="s6-line" points="0,420 110,360 220,390 330,260 440,300 550,160 660,200 760,60" fill="none" stroke="#fcc904" stroke-width="12" stroke-linejoin="round" stroke-dasharray="1400" stroke-dashoffset="1400" />
+        </svg>
+        <div id="s6-hint" class="abs" style="left:150px; top:900px; font-size:36px; font-weight:700; color:#9fb3c8; opacity:0;">Ждём первое уведомление от YesPOS</div>
+      </div>
+
+      <!-- 7: finale -->
+      <div id="s7" class="scene clip" data-start="33" data-duration="3" data-track-index="0">
+        <div id="s7-t" class="abs disp" style="left:170px; top:90px; font-size:150px;">Что дальше? <span style="background:var(--dark); color:var(--mustard); padding:0 24px;">Ваш ход</span></div>
+        <div id="s7-1" class="tick" style="top:400px;"><span class="box"><i id="s7-c1"></i></span>Одобрить пост №23</div>
+        <div id="s7-2" class="tick" style="top:560px;"><span class="box"><i id="s7-c2"></i></span>Заменить ключ Higgsfield</div>
+        <div id="s7-3" class="tick" style="top:720px;"><span class="box"><i id="s7-c3"></i></span>Подключить YesPOS</div>
+        <img id="s7-logo" class="abs" src="assets/logo.png" alt="Bonch burgers" style="left:1330px; top:820px; width:480px; opacity:0;" />
+      </div>
+
+      <!-- fx layer -->
+      <div id="fx">
+        <div id="flash"></div>
+        <div id="slash"></div>
+        <div id="slash2"></div>
+        <div id="gl1" class="gl" style="top:180px; height:90px; background:#ff2a6d;"></div>
+        <div id="gl2" class="gl" style="top:470px; height:60px; background:#00e5ff;"></div>
+        <div id="gl3" class="gl" style="top:760px; height:110px; background:#fcc904;"></div>
+        <div id="pix"></div>
+      </div>
+
+      <audio id="music" data-start="0" data-duration="36" data-track-index="5" data-volume="0.8" src="assets/music.wav"></audio>
+      <audio id="sfx" data-start="0" data-duration="36" data-track-index="6" data-volume="0.9" src="assets/sfx.wav"></audio>
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      const pop = (sel, at, d = 0.4, from = { opacity: 0, y: 60, scale: 0.9 }) => tl.fromTo(sel, from, { opacity: 1, y: 0, x: 0, scale: 1, duration: d, ease: "back.out(1.6)" }, at);
+      const slide = (sel, at, x, d = 0.45) => tl.fromTo(sel, { opacity: 0, x }, { opacity: 1, x: 0, duration: d, ease: "power4.out" }, at);
+      const count = (id, to, at, d, fmt = 2) => { const o = { v: 0 }; tl.to(o, { v: to, duration: d, ease: "power2.out", onUpdate() { document.getElementById(id).textContent = o.v.toFixed(fmt); } }, at); };
+
+      // pixel cells for the dissolve (deterministic order)
+      const pix = document.getElementById("pix");
+      for (let i = 0; i < 144; i++) pix.appendChild(document.createElement("div"));
+
+      // ---- 1 hook (0 - 3.3)
+      tl.fromTo("#s1-logo", { opacity: 0, scale: 0.2, rotation: -8 }, { opacity: 1, scale: 1, rotation: 0, duration: 0.5, ease: "back.out(2)" }, 0.1);
+      tl.to("#s1-logo", { y: -190, scale: 0.55, duration: 0.5, ease: "power3.inOut" }, 1.0);
+      pop("#s1-a", 1.1, 0.35, { opacity: 0, x: -200 });
+      pop("#s1-b", 1.7, 0.35, { opacity: 0, x: 200 });
+      tl.to("#s1-b", { scale: 1.06, duration: 0.25, yoyo: true, repeat: 1, ease: "sine.inOut" }, 2.2);
+      // flash transition 1 -> 2
+      tl.fromTo("#flash", { opacity: 0 }, { opacity: 1, duration: 0.15, ease: "power2.in" }, 2.85);
+      tl.to("#flash", { opacity: 0, duration: 0.3, ease: "power2.out" }, 3.0);
+
+      // ---- 2 Higgsfield (3 - 8.2)
+      tl.fromTo("#s2-big", { x: -1200 }, { x: 0, duration: 0.5, ease: "power4.out" }, 3.05);
+      pop("#s2-sub", 3.5, 0.35, { opacity: 0, x: 200, scale: 1 });
+      ["#s2-c1", "#s2-c2", "#s2-c3"].forEach((c, i) => tl.fromTo(c, { y: 700, rotation: i % 2 ? 6 : -6, opacity: 0 }, { y: 0, rotation: 0, opacity: 1, duration: 0.5, ease: "back.out(1.4)" }, 4.0 + i * 0.35));
+      tl.to("#s2-c1", { scale: 1.08, duration: 0.2, yoyo: true, repeat: 1, ease: "sine.inOut" }, 5.4);
+      pop("#s2-mm", 6.2, 0.35, { opacity: 0, y: 30, scale: 1 });
+      // slash transition 2 -> 3
+      tl.fromTo("#slash", { x: 0, opacity: 1 }, { x: 3200, opacity: 1, duration: 0.5, ease: "power3.inOut" }, 7.7);
+      tl.fromTo("#slash2", { x: 0, opacity: 1 }, { x: 3600, opacity: 1, duration: 0.5, ease: "power3.inOut" }, 7.65);
+      tl.set("#slash", { opacity: 0 }, 8.25);
+      tl.set("#slash2", { opacity: 0 }, 8.25);
+
+      // ---- 3 Bonchbrik (8 - 14.2)
+      slide("#s3-t1", 8.2, -300, 0.4);
+      slide("#s3-t2", 8.45, -300, 0.4);
+      pop("#s3-phone", 8.4, 0.5, { opacity: 0, y: 300, scale: 0.8 });
+      pop("#s3-vid", 8.4, 0.5, { opacity: 0, y: 300, scale: 0.8 });
+      slide("#s3-l1", 9.4, -100);
+      pop("#s3-btn", 10.2, 0.4, { opacity: 0, scale: 0.7, y: 0 });
+      tl.to("#s3-btn", { scale: 1.07, duration: 0.3, yoyo: true, repeat: 3, ease: "sine.inOut" }, 10.7);
+      // zoom-into-phone transition 3 -> 4
+      tl.to(["#s3-phone", "#s3-vid"], { scale: 3.2, duration: 0.55, ease: "power3.in" }, 13.65);
+      tl.to("#s3", { opacity: 0, duration: 0.25 }, 13.95);
+
+      // ---- 4 prices (14 - 21.2)
+      pop("#s4-t", 14.15, 0.4, { opacity: 0, y: -60, scale: 1 });
+      tl.to("#s4-b1", { height: 12, duration: 0.5, ease: "power3.out" }, 15.0);
+      tl.to("#s4-b2", { height: 61, duration: 0.6, ease: "power3.out" }, 15.4);
+      tl.to("#s4-b3", { height: 520, duration: 1.1, ease: "power3.out" }, 15.9);
+      ["#s4-n1", "#s4-n2", "#s4-n3", "#s4-k1", "#s4-k2", "#s4-k3"].forEach((s, i) => tl.to(s, { opacity: 1, duration: 0.25 }, 15.1 + i * 0.12));
+      count("s4-v1", 0.06, 15.1, 0.5); count("s4-v2", 0.3, 15.5, 0.6); count("s4-v3", 2.57, 15.9, 1.1);
+      tl.to("#s4-b3", { scale: 1.03, duration: 0.2, yoyo: true, repeat: 3, transformOrigin: "50% 100%", ease: "sine.inOut" }, 17.2);
+      tl.to("#s4-ring", { opacity: 1, duration: 0.3 }, 17.6);
+      tl.to(["#s4-bal", "#s4-balk"], { opacity: 1, duration: 0.3 }, 17.7);
+      tl.to("#s4-arc", { strokeDashoffset: 502.65 * (1 - 3.05 / 5), duration: 1.3, ease: "power3.out" }, 17.9);
+      { const o = { v: 5 }; tl.to(o, { v: 1.95, duration: 1.3, ease: "power3.out", onUpdate() { document.getElementById("s4-vb").textContent = o.v.toFixed(2); } }, 17.9); }
+      // glitch transition 4 -> 5
+      [["#gl1", 20.7], ["#gl2", 20.78], ["#gl3", 20.86]].forEach(([g, t], i) => {
+        tl.set(g, { opacity: 0.9, x: i % 2 ? 120 : -120 }, t);
+        tl.to(g, { opacity: 0, x: i % 2 ? -200 : 200, duration: 0.22, ease: "steps(3)" }, t);
+        tl.set(g, { opacity: 0.9, x: 90 }, t + 0.25);
+        tl.to(g, { opacity: 0, x: -90, duration: 0.14, ease: "steps(2)" }, t + 0.25);
+      });
+      tl.fromTo("#s4", { x: -30 }, { x: 30, duration: 0.08, yoyo: true, repeat: 3, ease: "steps(1)" }, 20.7);
+
+      // ---- 5 Hyperframes (21 - 28.2)
+      tl.fromTo("#s5-t1", { x: -900 }, { x: 0, duration: 0.45, ease: "power4.out" }, 21.1);
+      tl.fromTo("#s5-t2", { x: 900 }, { x: 0, duration: 0.45, ease: "power4.out" }, 21.3);
+      const dirs = [[0, -700], [0, -700], [0, -700], [0, -700], [-900, 0], [0, 700], [900, 0]];
+      dirs.forEach((d, i) => tl.fromTo(`#s5-k${i + 1}`, { x: d[0], y: d[1], opacity: 0, rotation: i % 2 ? 8 : -8 }, { x: 0, y: 0, opacity: 1, rotation: 0, duration: 0.45, ease: "back.out(1.3)" }, 21.9 + i * 0.3));
+      pop("#s5-promo", 24.4, 0.5, { opacity: 0, scale: 0.4, y: 0 });
+      tl.to("#s5-promo", { rotation: 5, duration: 0.2, yoyo: true, repeat: 3, ease: "sine.inOut" }, 25.0);
+      tl.fromTo("#s5-foot", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.4 }, 25.4);
+      // cube transition 5 -> 6
+      tl.set("#s5", { transformOrigin: "100% 50%" }, 0);
+      tl.set("#s6", { transformOrigin: "0% 50%" }, 0);
+      tl.fromTo("#s5", { rotationY: 0, x: 0 }, { rotationY: -90, x: -960, duration: 0.5, ease: "power3.inOut" }, 27.7);
+      tl.fromTo("#s6", { rotationY: 90, x: 960 }, { rotationY: 0, x: 0, duration: 0.5, ease: "power3.inOut" }, 27.7);
+
+      // ---- 6 POS (27.7 - 33.3)
+      slide("#s6-t1", 28.3, -300, 0.4);
+      slide("#s6-t2", 28.5, -300, 0.4);
+      ["#s6-r1", "#s6-r2", "#s6-r3", "#s6-r4"].forEach((r, i) => tl.fromTo(r, { opacity: 0, y: 80 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out" }, 29.0 + i * 0.4));
+      tl.to("#s6-line", { strokeDashoffset: 0, duration: 1.6, ease: "power2.inOut" }, 29.1);
+      tl.to("#s6-hint", { opacity: 1, duration: 0.4 }, 31.2);
+      // pixel dissolve 6 -> 7 (cells are black, order scrambled deterministically)
+      for (let i = 0; i < 144; i++) {
+        const t = 32.65 + ((i * 53) % 144) / 144 * 0.35;
+        tl.to(pix.children[i], { opacity: 1, duration: 0.05 }, t);
+        tl.to(pix.children[i], { opacity: 0, duration: 0.05 }, t + 0.45);
+      }
+
+      // ---- 7 finale (33 - 36)
+      pop("#s7-t", 33.35, 0.4, { opacity: 0, y: -50, scale: 1 });
+      [["#s7-1", "#s7-c1", 33.6], ["#s7-2", "#s7-c2", 34.1], ["#s7-3", "#s7-c3", 34.6]].forEach(([r, c, t]) => {
+        slide(r, t, -200, 0.35);
+        tl.fromTo(c, { opacity: 0, scale: 0.2 }, { opacity: 1, scale: 1, duration: 0.2, ease: "back.out(3)" }, t + 0.3);
+      });
+      pop("#s7-logo", 34.9, 0.4, { opacity: 0, scale: 0.6, y: 0 });
+
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,964 @@
+{
+  "ok": true,
+  "strict": false,
+  "browserSkipped": false,
+  "lint": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 9,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "duplicate_media_discovery_risk",
+        "severity": "warning",
+        "message": "Detected 2 matching img entries with the same source/start/duration.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\User\\Ai-office\\tmp_out\\epic\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Avoid duplicated media nodes that can be discovered twice during compilation."
+      },
+      {
+        "code": "timeline_track_too_dense",
+        "severity": "warning",
+        "message": "Track 0 has 7 timed elements in this HTML file. Smaller sub-compositions keep timelines easier to read, iterate on, and diff.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\User\\Ai-office\\tmp_out\\epic\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move coherent scene groups into separate .html files under compositions/ and mount them from the parent with data-composition-src so the timeline stays easier to inspect, revise, and validate."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<div id=\"s1\"> is a timeline element that contains nested <img id=\"s1-logo\">. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#s1",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\User\\Ai-office\\tmp_out\\epic\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <div id=\"s1\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<div id=\"s2\"> is a timeline element that contains nested <div id=\"s2-big\">. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#s2",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\User\\Ai-office\\tmp_out\\epic\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <div id=\"s2\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<div id=\"s3\"> is a timeline element that contains nested <div id=\"s3-t1\">. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#s3",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\User\\Ai-office\\tmp_out\\epic\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <div id=\"s3\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<div id=\"s4\"> is a timeline element that contains nested <div id=\"s4-t\">. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#s4",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\User\\Ai-office\\tmp_out\\epic\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <div id=\"s4\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<div id=\"s5\"> is a timeline element that contains nested <div id=\"s5-t1\">. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#s5",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\User\\Ai-office\\tmp_out\\epic\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <div id=\"s5\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<div id=\"s6\"> is a timeline element that contains nested <div id=\"s6-t1\">. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#s6",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\User\\Ai-office\\tmp_out\\epic\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <div id=\"s6\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      },
+      {
+        "code": "nested_structure_needs_subcomposition",
+        "severity": "warning",
+        "message": "<div id=\"s7\"> is a timeline element that contains nested <div id=\"s7-t\">. The timeline shows one row per top-level element, and the root composition is built only from sub-compositions.",
+        "selector": "#s7",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\User\\Ai-office\\tmp_out\\epic\\index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move <div id=\"s7\"> and its contents into a sub-composition file and mount it with data-composition-src."
+      }
+    ],
+    "filesScanned": 1
+  },
+  "runtime": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "layout": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 1,
+    "infoCount": 11,
+    "findings": [
+      {
+        "code": "escaped_container",
+        "severity": "warning",
+        "time": 2,
+        "selector": "#slash2",
+        "message": "Positioned element renders far outside its offset parent — its coordinates were likely computed in a different frame (canvas/viewport pixels).",
+        "rect": {
+          "left": -1200,
+          "top": -200,
+          "right": -820,
+          "bottom": 1300,
+          "width": 380,
+          "height": 1500
+        },
+        "containerSelector": "#fx",
+        "text": "",
+        "fixHint": "Compute left/top in the offset parent's frame (subtract its rect), or mark intentional placement with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -1200,
+          "y": -200,
+          "width": 380,
+          "height": 1500
+        },
+        "firstSeen": 2,
+        "lastSeen": 6,
+        "occurrences": 2,
+        "heldMs": 0,
+        "times": [
+          2,
+          6
+        ]
+      },
+      {
+        "code": "container_overflow",
+        "severity": "info",
+        "time": 2,
+        "selector": "#s1-b",
+        "message": "Element extends outside a clipping layout container.",
+        "rect": {
+          "left": -5.01,
+          "top": 740,
+          "right": 1914.99,
+          "bottom": 910,
+          "width": 1920,
+          "height": 170
+        },
+        "containerSelector": "#s1",
+        "fixHint": "Resize/reposition the child or container, or mark intentional overflow with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "left": 5.01
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": -5.01,
+          "y": 740,
+          "width": 1920,
+          "height": 170
+        },
+        "firstSeen": 2,
+        "lastSeen": 2,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          2
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 14,
+        "selector": "#s3-t1",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 120,
+          "top": 164,
+          "right": 816.91,
+          "bottom": 386,
+          "width": 696.91,
+          "height": 222
+        },
+        "containerSelector": "#s4",
+        "text": "Бончбрик",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 120,
+          "y": 164,
+          "width": 696.91,
+          "height": 222
+        },
+        "firstSeen": 14,
+        "lastSeen": 14,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          14
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 14,
+        "selector": "#s3-t2",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 120,
+          "top": 324,
+          "right": 746.86,
+          "bottom": 546,
+          "width": 626.86,
+          "height": 222
+        },
+        "containerSelector": "#s4",
+        "text": "запущен",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 120,
+          "y": 324,
+          "width": 626.86,
+          "height": 222
+        },
+        "firstSeen": 14,
+        "lastSeen": 14,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          14
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 14,
+        "selector": "#s3-l1",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 124,
+          "top": 600,
+          "right": 952.73,
+          "bottom": 718,
+          "width": 828.73,
+          "height": 118
+        },
+        "containerSelector": "#s4",
+        "text": "10 секунд. Русская речь. Коробка с логотипом.",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 124,
+          "y": 600,
+          "width": 828.73,
+          "height": 118
+        },
+        "firstSeen": 14,
+        "lastSeen": 14,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          14
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 14,
+        "selector": "#s3-btn",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 170,
+          "top": 795,
+          "right": 747.36,
+          "bottom": 889,
+          "width": 577.36,
+          "height": 94
+        },
+        "containerSelector": "#s4",
+        "text": "Пост №23: ждёт ✅",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 1,
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 170,
+          "y": 795,
+          "width": 577.36,
+          "height": 94
+        },
+        "firstSeen": 14,
+        "lastSeen": 14,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          14
+        ]
+      },
+      {
+        "code": "container_overflow",
+        "severity": "info",
+        "time": 14,
+        "selector": "#s3-phone",
+        "message": "Element extends outside a clipping layout container.",
+        "rect": {
+          "left": 1018.15,
+          "top": -99.58,
+          "right": 1861.85,
+          "bottom": 1179.58,
+          "width": 843.7,
+          "height": 1279.15
+        },
+        "containerSelector": "#s3",
+        "fixHint": "Resize/reposition the child or container, or mark intentional overflow with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "top": 99.58,
+          "bottom": 99.58
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1018.15,
+          "y": -99.58,
+          "width": 843.7,
+          "height": 1279.15
+        },
+        "firstSeen": 14,
+        "lastSeen": 14,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          14
+        ]
+      },
+      {
+        "code": "panel_out_of_canvas",
+        "severity": "info",
+        "time": 14,
+        "selector": "#s3-phone",
+        "message": "Painted panel extends outside the composition canvas.",
+        "rect": {
+          "left": 1018.15,
+          "top": -99.58,
+          "right": 1861.85,
+          "bottom": 1179.58,
+          "width": 843.7,
+          "height": 1279.15
+        },
+        "containerSelector": "#root",
+        "text": "",
+        "fixHint": "Move the panel inward, or mark intentional off-canvas animation with data-layout-allow-overflow.",
+        "containerRect": {
+          "left": 0,
+          "top": 0,
+          "right": 1920,
+          "bottom": 1080,
+          "width": 1920,
+          "height": 1080
+        },
+        "overflow": {
+          "top": 99.58,
+          "bottom": 99.58
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1018.15,
+          "y": -99.58,
+          "width": 843.7,
+          "height": 1279.15
+        },
+        "firstSeen": 14,
+        "lastSeen": 14,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          14
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "info",
+        "time": 21.117,
+        "selector": "#s4-v3",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 1001.47,
+          "top": 260,
+          "right": 1109.58,
+          "bottom": 354,
+          "width": 108.11,
+          "height": 94
+        },
+        "containerSelector": "#s5-t2",
+        "text": "2.57",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1001.47,
+          "y": 260,
+          "width": 108.11,
+          "height": 94
+        },
+        "firstSeen": 21.117,
+        "lastSeen": 21.117,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          21.117
+        ]
+      },
+      {
+        "code": "text_occluded",
+        "severity": "info",
+        "time": 22,
+        "selector": "#s5-t2",
+        "message": "Text is hidden beneath an opaque element.",
+        "rect": {
+          "left": 116,
+          "top": 198,
+          "right": 675.53,
+          "bottom": 331,
+          "width": 559.53,
+          "height": 133
+        },
+        "containerSelector": "#s5-k1",
+        "text": "0 $ за рендер",
+        "fixHint": "Give the text its own zone, raise its stacking order above the covering element, or mark intentional layering with data-layout-allow-occlusion.",
+        "coveredFraction": 0.67,
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 116,
+          "y": 198,
+          "width": 559.53,
+          "height": 133
+        },
+        "firstSeen": 22,
+        "lastSeen": 22,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          22
+        ]
+      },
+      {
+        "code": "content_overlap",
+        "severity": "info",
+        "time": 22,
+        "selector": "#s5-t2",
+        "message": "Two text blocks overlap and may render unreadable.",
+        "rect": {
+          "left": 116,
+          "top": 198,
+          "right": 675.53,
+          "bottom": 331,
+          "width": 559.53,
+          "height": 133
+        },
+        "containerSelector": "#s5-k1",
+        "text": "0 $ ЗА РЕНДЕР",
+        "fixHint": "Give each block its own zone, or put data-layout-allow-overlap on the text or on a container inside the scene. A marker on the scene root does not apply.",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 116,
+          "y": 198,
+          "width": 559.53,
+          "height": 133
+        },
+        "firstSeen": 22,
+        "lastSeen": 22.324,
+        "occurrences": 2,
+        "heldMs": 324.0000000000016,
+        "times": [
+          22,
+          22.324
+        ]
+      },
+      {
+        "code": "text_box_overflow",
+        "severity": "info",
+        "time": 26,
+        "selector": "#s5-promo > span:nth-of-type(1)",
+        "message": "Text extends outside its nearest visual/container box.",
+        "rect": {
+          "left": 1465.61,
+          "top": 757,
+          "right": 1624.38,
+          "bottom": 804,
+          "width": 158.77,
+          "height": 47
+        },
+        "containerSelector": "#s5-promo",
+        "text": "студентам",
+        "fixHint": "Text is 159px x 47px inside 330px x 150px and overflows by up to 14px; increase the container height to at least ~164px, or allow wrapping with max-width/fitTextFontSize.",
+        "containerRect": {
+          "left": 1380,
+          "top": 640,
+          "right": 1710,
+          "bottom": 790,
+          "width": 330,
+          "height": 150
+        },
+        "overflow": {
+          "bottom": 14
+        },
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1465.61,
+          "y": 757,
+          "width": 158.77,
+          "height": 47
+        },
+        "firstSeen": 26,
+        "lastSeen": 26,
+        "occurrences": 1,
+        "heldMs": 0,
+        "times": [
+          26
+        ]
+      }
+    ],
+    "duration": 36,
+    "samples": [
+      2,
+      6,
+      10,
+      14,
+      18,
+      22,
+      26,
+      30,
+      34
+    ],
+    "transitionSamples": [],
+    "transitionSamplesDropped": 0,
+    "tolerance": 2,
+    "totalIssueCount": 12,
+    "truncated": false
+  },
+  "motion": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": false,
+    "samples": 0
+  },
+  "contrast": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": true,
+    "samples": [
+      2,
+      10,
+      18,
+      26,
+      34
+    ],
+    "checked": 30,
+    "passed": 30
+  },
+  "craft": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 11,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "first_frame_empty",
+        "severity": "warning",
+        "message": "Frame 0 shows only the background, and the first frame is the thumbnail on social players: have the title or key image already on screen at 0 s instead of entering from nothing; see references/review.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"главный: видео из HTML\" (4 words) is on screen 0.13 s (±0.01 s), under its 1.27 s floor: hold it about 0.5 s + 0.3 s a word (1.70 s here) before it leaves or changes; see references/motion.md.",
+        "text": "главный: видео из HTML",
+        "selector": "#s5-k1 > small:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 122.3,
+          "y": 310.67,
+          "width": 297.82,
+          "height": 41.23000000000002
+        },
+        "time": 21.969,
+        "words": 4,
+        "seconds": 0.133,
+        "floorSeconds": 1.275
+      },
+      {
+        "code": "text_below_floor",
+        "severity": "warning",
+        "message": "Type floor is 28 px (2.6% of the 1080 px short side, what a phone can read) and 7 text elements stay under it for 0.5 s or more, the smallest \"главный: видео из HTML\" at 3 px: set reading text to at least 28 px, or put data-layout-ignore on text that is texture rather than reading; see references/look.md.",
+        "text": "главный: видео из HTML",
+        "selector": "#s5-k1 > small:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 122.3,
+          "y": 310.67,
+          "width": 297.82,
+          "height": 41.23
+        },
+        "time": 22,
+        "times": [
+          22,
+          22.375,
+          22.625,
+          22.875,
+          23.25,
+          23.5,
+          23.875
+        ],
+        "fontPx": 3.4,
+        "floorPx": 28,
+        "seconds": 6.25,
+        "elements": [
+          {
+            "selector": "#s5-k1 > small:nth-of-type(1)",
+            "text": "главный: видео из HTML",
+            "fontPx": 3.4,
+            "time": 22,
+            "seconds": 6.25
+          },
+          {
+            "selector": "#s5-k2 > small:nth-of-type(1)",
+            "text": "сборка и рендер",
+            "fontPx": 3.4,
+            "time": 22.375,
+            "seconds": 5.875
+          },
+          {
+            "selector": "#s5-k3 > small:nth-of-type(1)",
+            "text": "450 готовых блоков",
+            "fontPx": 3.4,
+            "time": 22.625,
+            "seconds": 5.625
+          },
+          {
+            "selector": "#s5-k4 > small:nth-of-type(1)",
+            "text": "звук и музыка",
+            "fontPx": 3.4,
+            "time": 22.875,
+            "seconds": 5.375
+          },
+          {
+            "selector": "#s5-k5 > small:nth-of-type(1)",
+            "text": "дизайн в видео",
+            "fontPx": 3.4,
+            "time": 23.25,
+            "seconds": 5
+          },
+          {
+            "selector": "#s5-k6 > small:nth-of-type(1)",
+            "text": "презентации",
+            "fontPx": 3.4,
+            "time": 23.5,
+            "seconds": 4.75
+          },
+          {
+            "selector": "#s5-k7 > small:nth-of-type(1)",
+            "text": "перенос анимаций",
+            "fontPx": 3.4,
+            "time": 23.875,
+            "seconds": 4.375
+          }
+        ]
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"сборка и рендер\" (3 words) is on screen 0.30 s (±0.01 s), under its 1.05 s floor: hold it about 0.5 s + 0.3 s a word (1.40 s here) before it leaves or changes; see references/motion.md.",
+        "text": "сборка и рендер",
+        "selector": "#s5-k2 > small:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 550.54,
+          "y": 480.5,
+          "width": 194.64,
+          "height": 30.589999999999975
+        },
+        "time": 22.273,
+        "words": 3,
+        "seconds": 0.297,
+        "floorSeconds": 1.05
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"450 готовых блоков\" (3 words) is on screen 0.34 s (±0.01 s), under its 1.05 s floor: hold it about 0.5 s + 0.3 s a word (1.40 s here) before it leaves or changes; see references/motion.md.",
+        "text": "450 готовых блоков",
+        "selector": "#s5-k3 > small:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 982.3,
+          "y": 312.94,
+          "width": 243.06999999999994,
+          "height": 38.95999999999998
+        },
+        "time": 22.57,
+        "words": 3,
+        "seconds": 0.336,
+        "floorSeconds": 1.05
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"звук и музыка\" (3 words) is on screen 0.13 s (±0.01 s), under its 1.05 s floor: hold it about 0.5 s + 0.3 s a word (1.40 s here) before it leaves or changes; see references/motion.md.",
+        "text": "звук и музыка",
+        "selector": "#s5-k4 > small:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 1407.57,
+          "y": 176.78,
+          "width": 167.4000000000001,
+          "height": 40.00999999999999
+        },
+        "time": 22.867,
+        "words": 3,
+        "seconds": 0.133,
+        "floorSeconds": 1.05
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"дизайн в видео\" (3 words) is on screen 0.27 s (±0.01 s), under its 1.05 s floor: hold it about 0.5 s + 0.3 s a word (1.40 s here) before it leaves or changes; see references/motion.md.",
+        "text": "дизайн в видео",
+        "selector": "#s5-k5 > small:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 742.68,
+          "width": 163.37,
+          "height": 33.02999999999997
+        },
+        "time": 23.203,
+        "words": 3,
+        "seconds": 0.266,
+        "floorSeconds": 1.05
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"презентации\" (1 word) is on screen 0.10 s (±0.01 s), under its 0.40 s floor: hold it about 0.5 s + 0.3 s a word (0.80 s here) before it leaves or changes; see references/motion.md.",
+        "text": "презентации",
+        "selector": "#s5-k6 > small:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 548.79,
+          "y": 943.02,
+          "width": 152.39999999999998,
+          "height": 35.23000000000002
+        },
+        "time": 23.5,
+        "words": 1,
+        "seconds": 0.102,
+        "floorSeconds": 0.4
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "\"перенос анимаций\" (2 words) is on screen 0.30 s (±0.01 s), under its 0.40 s floor: hold it about 0.5 s + 0.3 s a word (1.10 s here) before it leaves or changes; see references/motion.md.",
+        "text": "перенос анимаций",
+        "selector": "#s5-k7 > small:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 901.03,
+          "y": 731.43,
+          "width": 208.25,
+          "height": 30.32000000000005
+        },
+        "time": 27.867,
+        "words": 2,
+        "seconds": 0.305,
+        "floorSeconds": 0.4
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "The film's last line \"Заменить ключ Higgsfield\" (3 words) is on screen 1.83 s (±0.01 s), under the 2.00 s a closing line needs: hold it about 0.5 s + 0.3 s a word and at least 2 s before the film ends; see references/motion.md.",
+        "text": "Заменить ключ Higgsfield",
+        "selector": "#s7-2",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 265.82,
+          "y": 560,
+          "width": 966.3400000000001,
+          "height": 116
+        },
+        "time": 34.172,
+        "words": 3,
+        "seconds": 1.832,
+        "floorSeconds": 2
+      },
+      {
+        "code": "line_unread",
+        "severity": "warning",
+        "message": "The film's last line \"Подключить YesPOS\" (2 words) is on screen 1.33 s (±0.01 s), under the 2.00 s a closing line needs: hold it about 0.5 s + 0.3 s a word and at least 2 s before the film ends; see references/motion.md.",
+        "text": "Подключить YesPOS",
+        "selector": "#s7-3",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 265.82,
+          "y": 720,
+          "width": 741.47,
+          "height": 116
+        },
+        "time": 34.672,
+        "words": 2,
+        "seconds": 1.332,
+        "floorSeconds": 2
+      }
+    ],
+    "enabled": true,
+    "step": 0.125,
+    "samples": 288
+  },
+  "audio": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "hdr": {
+    "autoPromotion": null,
+    "inspection": "available"
+  },
+  "snapshots": {
+    "enabled": false,
+    "files": [],
+    "times": [],
+    "findingFiles": []
+  }
+}
