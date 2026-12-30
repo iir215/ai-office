@@ -6,10 +6,11 @@ session file gives full access to the account it belongs to.
 
 One-time sign-in (you type the phone number and the login code yourself):
     docker compose run --rm -it pos_reader python -m app.pos_reader login
-Then the service stores every notification into pos_events. Set POS_READER_SENDER (the bot's
-username, without @) once you know which bot is YesPOS, to ignore every other bot.
+Then the service stores every notification into pos_events, parsed (receipt / refund / stock).
+Only POS_READER_SENDER (the YesPOS bot's username, without @) is stored; empty means any bot.
 """
 import asyncio
+import json
 import os
 import sys
 import time
@@ -19,8 +20,28 @@ from telethon import TelegramClient, events
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.pos_event import PosEvent
+from app.services import pos_parser
 
 SESSION_PATH = "/app/pos_session/reader"
+
+
+def _parsed(text: str) -> tuple[str, str | None]:
+    kind, data = pos_parser.parse(text)
+    return kind, json.dumps(data, ensure_ascii=False) if data is not None else None
+
+
+def parse_stored() -> None:
+    """Parses rows stored before the parser existed (or by an older parser version)."""
+    db = SessionLocal()
+    try:
+        rows = db.query(PosEvent).filter(PosEvent.kind.is_(None)).all()
+        for row in rows:
+            row.kind, row.parsed_json = _parsed(row.text)
+        db.commit()
+        if rows:
+            print(f"parsed {len(rows)} stored notifications")
+    finally:
+        db.close()
 
 
 def make_client() -> TelegramClient:
@@ -50,6 +71,8 @@ def store(event) -> None:
         )
         if exists:
             return
+        text = event.raw_text or ""
+        kind, parsed_json = _parsed(text)
         db.add(
             PosEvent(
                 company_id=settings.SHOP_COMPANY_ID,
@@ -57,11 +80,13 @@ def store(event) -> None:
                 sender_username=sender.username,
                 tg_message_id=event.id,
                 sent_at=event.date.replace(tzinfo=None),
-                text=event.raw_text or "",
+                text=text,
+                kind=kind,
+                parsed_json=parsed_json,
             )
         )
         db.commit()
-        print(f"stored message {event.id} from @{sender.username}")
+        print(f"stored {kind} message {event.id} from @{sender.username}")
     finally:
         db.close()
 
@@ -75,6 +100,7 @@ async def run() -> None:
         while True:
             time.sleep(3600)
 
+    parse_stored()
     me = await client.get_me()
     wanted = settings.POS_READER_SENDER.strip().lstrip("@").lower()
     print(f"pos_reader started as id={me.id}, filter sender={wanted or '(any bot)'}")

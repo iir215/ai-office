@@ -69,6 +69,18 @@ services:
       - postgres
     restart: unless-stopped
 
+  pos_reports:
+    build: ./backend
+    container_name: aion_pos_reports
+    env_file:
+      - ./backend/.env
+    environment:
+      - PYTHONUNBUFFERED=1
+    command: python -m app.pos_reports
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
   security_auditor:
     build: ./backend
     container_name: aion_security_auditor

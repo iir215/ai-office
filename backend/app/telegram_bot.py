@@ -13,6 +13,7 @@ from app.models.invite import Invite
 from app.models.pending_post import PendingPost
 from app.models.shop_order import ShopOrder
 from app.models.user import User
+from app.services import voice
 from app.services.director import get_or_create_conversation, handle_user_message
 from app.services.instagram import get_permalink, publish_pending
 from app.services.media_library import delete_asset, list_assets, rename_asset, save_photo
@@ -348,7 +349,40 @@ def handle_photo_command(db, chat_id: int, user: User, text: str) -> bool:
     return False
 
 
-def handle_message(db, chat_id: int, text: str, from_user: dict | None = None) -> None:
+def handle_voice(db, chat_id: int, message: dict) -> None:
+    """Voice note from a linked user: transcribe, pass to the current interlocutor, reply by voice."""
+    if not get_linked_users(db, chat_id):
+        send_message(chat_id, "Этот Telegram-аккаунт пока не привязан ни к одной компании в системе.")
+        return
+
+    media = message.get("voice") or message.get("audio") or {}
+    if (media.get("duration") or 0) > voice.MAX_VOICE_SECONDS:
+        send_message(chat_id, f"Голосовое длиннее {voice.MAX_VOICE_SECONDS // 60} минут — разбей, пожалуйста, на части.")
+        return
+
+    voice.send_chat_action(chat_id, "typing")
+    text = voice.transcribe(download_telegram_file(media["file_id"]))
+    if not text:
+        send_message(chat_id, "Не расслышал, что в голосовом. Попробуй ещё раз или напиши текстом.", main_keyboard(chat_id))
+        return
+
+    send_message(chat_id, f"🎤 {text}")
+    handle_message(db, chat_id, text, message.get("from", {}), reply_by_voice=True)
+
+
+def send_reply(chat_id: int, reply: str, reply_by_voice: bool) -> None:
+    """Text reply; after a voice note also a voice reply (the text stays for figures and names)."""
+    send_message(chat_id, reply, main_keyboard(chat_id))
+    if not reply_by_voice or not reply.strip():
+        return
+    try:
+        voice.send_chat_action(chat_id, "record_voice")
+        voice.send_voice(chat_id, voice.synthesize(voice.spoken_version(reply)))
+    except Exception as exc:
+        print(f"voice reply failed: {type(exc).__name__}: {exc}")
+
+
+def handle_message(db, chat_id: int, text: str, from_user: dict | None = None, reply_by_voice: bool = False) -> None:
     users = get_linked_users(db, chat_id)
     if not users:
         new_user = try_accept_invite(db, chat_id, from_user or {})
@@ -443,8 +477,10 @@ def handle_message(db, chat_id: int, text: str, from_user: dict | None = None) -
     conversation = get_or_create_conversation(db, user.company_id, user.id, active_conversations.get(conv_key))
     active_conversations[conv_key] = conversation.id
 
+    if reply_by_voice:
+        voice.send_chat_action(chat_id, "typing")
     reply = handle_user_message(db, conversation, outgoing)
-    send_message(chat_id, reply, main_keyboard(chat_id))
+    send_reply(chat_id, reply, reply_by_voice)
 
 
 def main() -> None:
@@ -491,6 +527,16 @@ def main() -> None:
                     handle_photo(db, message["chat"]["id"], message)
                 except Exception as exc:
                     send_message(message["chat"]["id"], f"Не удалось сохранить фото: {exc}")
+                finally:
+                    db.close()
+                continue
+
+            if message.get("voice") or message.get("audio"):
+                db = SessionLocal()
+                try:
+                    handle_voice(db, message["chat"]["id"], message)
+                except Exception as exc:
+                    send_message(message["chat"]["id"], f"Не удалось обработать голосовое: {exc}")
                 finally:
                     db.close()
                 continue

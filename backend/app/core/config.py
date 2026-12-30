@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     OPENAI_IMAGE_MODEL: str = "gpt-image-2"
     OPENAI_IMAGE_MODEL_FALLBACK: str = "gpt-image-1.5"
 
+    # Voice messages in the Telegram bot (app/services/voice.py).
+    OPENAI_STT_MODEL: str = "gpt-4o-transcribe"
+    OPENAI_TTS_MODEL: str = "gpt-4o-mini-tts"
+    OPENAI_TTS_VOICE: str = "onyx"
+
     TELEGRAM_BOT_TOKEN: str = ""
 
     SECURITY_AUDIT_INTERVAL_SECONDS: int = 900
@@ -66,7 +71,10 @@ class Settings(BaseSettings):
     # Read-only reader of POS notifications (dedicated Telegram account, see app/pos_reader.py)
     TELEGRAM_API_ID: int = 0
     TELEGRAM_API_HASH: str = ""
-    POS_READER_SENDER: str = ""
+    POS_READER_SENDER: str = "yespos_notify_bot"
+    # Daily sales report by the "Финансовый контролёр" agent, sent at this local hour.
+    POS_TZ_OFFSET_HOURS: int = 5
+    POS_REPORT_HOUR: int = 23
 
     # Customer-facing Telegram bot that opens the ordering Mini App (a different
     # bot from the internal AION one). Mini App sign-in is validated with its token.

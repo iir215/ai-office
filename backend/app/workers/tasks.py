@@ -1,11 +1,14 @@
 import json
+from datetime import date
 from datetime import datetime
+from datetime import timedelta
 
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.agent import Agent
 from app.models.message import Message
 from app.models.task import Task
+from app.services import pos_analytics
 from app.services.openai_client import client
 from app.services.telegram import notify_company
 from app.services.web_search import web_search
@@ -30,10 +33,48 @@ TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "pos_sales",
+            "description": (
+                "Sales of this company from the YesPOS cash register: revenue, receipts, average check, "
+                "sales per product, payment methods, revenue by hour/day, per employee, minimum-stock alerts. "
+                "Use it for any question about sales, revenue or what sells. Dates are local (Tashkent)."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "date_from": {"type": "string", "description": "First day, YYYY-MM-DD."},
+                    "date_to": {"type": "string", "description": "Last day, YYYY-MM-DD (inclusive)."},
+                },
+                "required": ["date_from", "date_to"],
+            },
+        },
+    },
 ]
 
+MAX_POS_PERIOD_DAYS = 92
 
-def _run_completion_with_tools(system_prompt: str, instructions: str) -> str:
+
+def _pos_sales(company_id: int, args: dict) -> str:
+    try:
+        start = date.fromisoformat(args.get("date_from", ""))
+        end = date.fromisoformat(args.get("date_to", ""))
+    except ValueError:
+        return "Укажи даты в формате YYYY-MM-DD."
+    if end < start:
+        start, end = end, start
+    if end - start > timedelta(days=MAX_POS_PERIOD_DAYS):
+        return f"Период слишком длинный: не больше {MAX_POS_PERIOD_DAYS} дней за один запрос."
+    db = SessionLocal()
+    try:
+        return pos_analytics.report_text(db, company_id, start, end)
+    finally:
+        db.close()
+
+
+def _run_completion_with_tools(system_prompt: str, instructions: str, company_id: int) -> str:
     messages = [
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": instructions},
@@ -59,6 +100,8 @@ def _run_completion_with_tools(system_prompt: str, instructions: str) -> str:
 
             if tool_call.function.name == "web_search":
                 result = web_search(args.get("query", ""))
+            elif tool_call.function.name == "pos_sales":
+                result = _pos_sales(company_id, args)
             else:
                 result = f"Unknown tool: {tool_call.function.name}"
 
@@ -101,7 +144,10 @@ def run_agent_task(task_id: int) -> None:
         db.commit()
 
         try:
-            result_text = _run_completion_with_tools(agent.system_prompt, task.instructions)
+            today = pos_analytics.local_now().date().isoformat()
+            result_text = _run_completion_with_tools(
+                agent.system_prompt, f"(Сегодня {today}.)\n{task.instructions}", task.company_id
+            )
 
             task.status = "done"
             task.result = result_text
