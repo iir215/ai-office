@@ -10,7 +10,7 @@ from app.db.session import SessionLocal
 from app.models.company import Company
 from app.models.menu_item import MenuItem
 
-COMPANY_ID = 2
+COMPANY_NAME = "Bonch burgers"
 
 # (category, name, name_uz, description, description_uz, price)
 MENU = [
@@ -75,7 +75,9 @@ SPRITES = {
 }
 
 db = SessionLocal()
-assert db.query(Company).filter(Company.id == COMPANY_ID).first(), "unknown company"
+company = db.query(Company).filter(Company.name == COMPANY_NAME).first()
+assert company, f"company {COMPANY_NAME!r} not found (run scripts/setup_bonch.py first)"
+COMPANY_ID = company.id
 created = updated = 0
 for sort, (category, name, name_uz, desc, desc_uz, price) in enumerate(MENU, start=1):
     item = (

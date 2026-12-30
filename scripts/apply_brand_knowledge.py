@@ -1,5 +1,5 @@
 """Writes the Bonch burgers brand + menu knowledge block into every agent prompt
-of company 2. Idempotent: the block lives between START/END markers, so
+of the company "Bonch burgers". Idempotent: the block lives between START/END markers, so
 re-running replaces it in place. To change prices or items, edit BODY and run:
 
     ssh -i ~/.ssh/qars_vps ubuntu@46.8.194.222 \
@@ -10,7 +10,7 @@ from sqlalchemy import text
 
 from app.db.session import SessionLocal
 
-COMPANY_ID = 2
+COMPANY_NAME = "Bonch burgers"
 START = "=== БРЕНД И МЕНЮ BONCH BURGERS (начало) ==="
 END = "=== БРЕНД И МЕНЮ BONCH BURGERS (конец) ==="
 
@@ -98,8 +98,8 @@ FRENCH HOTDOG
 BLOCK = f"{START}\n{BODY}\n{END}"
 
 db = SessionLocal()
-name = db.execute(text("select name from companies where id=:i"), {"i": COMPANY_ID}).scalar()
-assert name == "Bonch burgers", f"unexpected company name: {name!r}"
+COMPANY_ID = db.execute(text("select id from companies where name=:n"), {"n": COMPANY_NAME}).scalar()
+assert COMPANY_ID, f"company {COMPANY_NAME!r} not found (run scripts/setup_bonch.py first)"
 
 rows = db.execute(
     text("select id, name, system_prompt from agents where company_id=:i order by id"),
